@@ -40,7 +40,21 @@ static int default_iterations = 1000000;
 
 // Benchmark 1: Sequential vs Random Access
 void benchmark_sequential_random(size_t array_size, int iterations) {
+    if (array_size == 0) {
+        fprintf(stderr, "Error: array size must be greater than 0\n");
+        return;
+    }
+    if (iterations <= 0) {
+        fprintf(stderr, "Error: iterations must be greater than 0 (got %d)\n", iterations);
+        return;
+    }
+    
     size_t len = array_size / sizeof(int);
+    if (len == 0) {
+        fprintf(stderr, "Error: array size too small (must be at least %zu bytes)\n", sizeof(int));
+        return;
+    }
+    
     int *arr = (int*)malloc(array_size);
     
     // Initialize array
@@ -106,7 +120,26 @@ void benchmark_sequential_random(size_t array_size, int iterations) {
 
 // Benchmark 2: Stride Access
 void benchmark_stride(size_t array_size, int stride, int iterations) {
+    // Validate stride to prevent infinite loop
+    if (stride <= 0) {
+        fprintf(stderr, "Error: stride must be greater than 0 (got %d)\n", stride);
+        return;
+    }
+    if (array_size == 0) {
+        fprintf(stderr, "Error: array size must be greater than 0\n");
+        return;
+    }
+    if (iterations <= 0) {
+        fprintf(stderr, "Error: iterations must be greater than 0 (got %d)\n", iterations);
+        return;
+    }
+    
     size_t len = array_size / sizeof(int);
+    if (len == 0) {
+        fprintf(stderr, "Error: array size too small (must be at least %zu bytes)\n", sizeof(int));
+        return;
+    }
+    
     int *arr = (int*)malloc(array_size);
     
     // Initialize array
@@ -143,6 +176,15 @@ typedef struct {
 } Point;
 
 void benchmark_aos_soa(size_t count, int iterations) {
+    if (count == 0) {
+        fprintf(stderr, "Error: count must be greater than 0\n");
+        return;
+    }
+    if (iterations <= 0) {
+        fprintf(stderr, "Error: iterations must be greater than 0 (got %d)\n", iterations);
+        return;
+    }
+    
     // Array of Structs (AoS)
     Point *aos = (Point*)malloc(count * sizeof(Point));
     for (size_t i = 0; i < count; i++) {
@@ -205,6 +247,15 @@ typedef struct Node {
 } Node;
 
 void benchmark_pointer_chasing(size_t count, int iterations) {
+    if (count == 0) {
+        fprintf(stderr, "Error: count must be greater than 0\n");
+        return;
+    }
+    if (iterations <= 0) {
+        fprintf(stderr, "Error: iterations must be greater than 0 (got %d)\n", iterations);
+        return;
+    }
+    
     Node *nodes = (Node*)malloc(count * sizeof(Node));
     
     // Create linked list with random order
@@ -263,6 +314,63 @@ void benchmark_pointer_chasing(size_t count, int iterations) {
     free(indices);
 }
 
+// Run comprehensive benchmark suite with multiple parameter values
+void run_comprehensive_benchmarks(int iterations) {
+    // Test sizes: 1KB, 4KB, 16KB, 64KB, 256KB, 1MB, 4MB
+    size_t sizes[] = {1024, 4096, 16384, 65536, 262144, 1048576, 4194304};
+    int num_sizes = sizeof(sizes) / sizeof(sizes[0]);
+    
+    // Test strides: 1, 2, 4, 8, 16, 32, 64, 128, 256
+    int strides[] = {1, 2, 4, 8, 16, 32, 64, 128, 256};
+    int num_strides = sizeof(strides) / sizeof(strides[0]);
+    
+    if (output_format == OUTPUT_CSV) {
+        printf("benchmark,parameter,size,iterations,time_ns\n");
+    } else {
+        printf("{\n  \"benchmarks\": [\n");
+    }
+    
+    bool first = true;
+    
+    // Sequential vs Random with different sizes
+    for (int i = 0; i < num_sizes; i++) {
+        if (!first && output_format == OUTPUT_JSON) printf(",\n");
+        benchmark_sequential_random(sizes[i], iterations);
+        first = false;
+    }
+    
+    // Stride with different stride values
+    for (int i = 0; i < num_strides; i++) {
+        if (!first && output_format == OUTPUT_JSON) printf(",\n");
+        benchmark_stride(1048576, strides[i], iterations);
+        first = false;
+    }
+    
+    // AoS vs SoA with different sizes
+    for (int i = 0; i < num_sizes; i++) {
+        size_t count = sizes[i] / sizeof(Point);
+        if (count > 0) {
+            if (!first && output_format == OUTPUT_JSON) printf(",\n");
+            benchmark_aos_soa(count, iterations);
+            first = false;
+        }
+    }
+    
+    // Pointer Chasing with different sizes
+    for (int i = 0; i < num_sizes; i++) {
+        size_t count = sizes[i] / sizeof(Node);
+        if (count > 0) {
+            if (!first && output_format == OUTPUT_JSON) printf(",\n");
+            benchmark_pointer_chasing(count, iterations);
+            first = false;
+        }
+    }
+    
+    if (output_format == OUTPUT_JSON) {
+        printf("\n  ]\n}\n");
+    }
+}
+
 // CLI argument parsing
 void print_usage(const char* prog_name) {
     printf("Usage: %s [OPTIONS]\n", prog_name);
@@ -272,6 +380,7 @@ void print_usage(const char* prog_name) {
     printf("  --stride <n>          Stride value for stride benchmark (default: 1)\n");
     printf("  --iterations <n>      Number of iterations (default: 1000000)\n");
     printf("  --format <csv|json>   Output format (default: csv)\n");
+    printf("  --comprehensive       Run comprehensive test suite with multiple sizes/strides\n");
     printf("  --help                Show this help message\n");
 }
 
@@ -280,6 +389,7 @@ int main(int argc, char *argv[]) {
     size_t size = default_size;
     int stride = 1;
     int iterations = default_iterations;
+    bool comprehensive = false;
     
     // Parse arguments
     for (int i = 1; i < argc; i++) {
@@ -298,10 +408,49 @@ int main(int argc, char *argv[]) {
                 output_format = OUTPUT_CSV;
             }
             i++;
+        } else if (strcmp(argv[i], "--comprehensive") == 0) {
+            comprehensive = true;
         } else if (strcmp(argv[i], "--help") == 0) {
             print_usage(argv[0]);
             return 0;
         }
+    }
+    
+    // If comprehensive mode, run comprehensive suite
+    if (comprehensive) {
+        if (iterations <= 0) {
+            fprintf(stderr, "Error: iterations must be greater than 0 (got %d)\n", iterations);
+            return 1;
+        }
+        run_comprehensive_benchmarks(iterations);
+        return 0;
+    }
+    
+    // Validate input parameters for normal mode
+    if (size == 0) {
+        fprintf(stderr, "Error: size must be greater than 0 (got %zu)\n", size);
+        return 1;
+    }
+    if (stride <= 0) {
+        fprintf(stderr, "Error: stride must be greater than 0 (got %d)\n", stride);
+        return 1;
+    }
+    if (iterations <= 0) {
+        fprintf(stderr, "Error: iterations must be greater than 0 (got %d)\n", iterations);
+        return 1;
+    }
+    
+    // Validate benchmark name
+    bool valid_benchmark = (strcmp(benchmark, "sequential") == 0 ||
+                            strcmp(benchmark, "stride") == 0 ||
+                            strcmp(benchmark, "aos-soa") == 0 ||
+                            strcmp(benchmark, "pointer-chasing") == 0 ||
+                            strcmp(benchmark, "all") == 0);
+    
+    if (!valid_benchmark) {
+        fprintf(stderr, "Error: invalid benchmark name '%s'\n", benchmark);
+        fprintf(stderr, "Valid benchmarks: sequential, stride, aos-soa, pointer-chasing, all\n");
+        return 1;
     }
     
     if (output_format == OUTPUT_JSON) {
@@ -328,16 +477,24 @@ int main(int argc, char *argv[]) {
     
     if (strcmp(benchmark, "aos-soa") == 0 || strcmp(benchmark, "all") == 0) {
         size_t count = size / sizeof(Point);
-        if (!first && output_format == OUTPUT_JSON) printf(",\n");
-        benchmark_aos_soa(count, iterations);
-        first = false;
+        if (count > 0) {
+            if (!first && output_format == OUTPUT_JSON) printf(",\n");
+            benchmark_aos_soa(count, iterations);
+            first = false;
+        } else {
+            fprintf(stderr, "Warning: size too small for aos-soa benchmark (need at least %zu bytes)\n", sizeof(Point));
+        }
     }
     
     if (strcmp(benchmark, "pointer-chasing") == 0 || strcmp(benchmark, "all") == 0) {
         size_t count = size / sizeof(Node);
-        if (!first && output_format == OUTPUT_JSON) printf(",\n");
-        benchmark_pointer_chasing(count, iterations);
-        first = false;
+        if (count > 0) {
+            if (!first && output_format == OUTPUT_JSON) printf(",\n");
+            benchmark_pointer_chasing(count, iterations);
+            first = false;
+        } else {
+            fprintf(stderr, "Warning: size too small for pointer-chasing benchmark (need at least %zu bytes)\n", sizeof(Node));
+        }
     }
     
     if (output_format == OUTPUT_JSON) {

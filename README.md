@@ -11,6 +11,7 @@ A comprehensive CPU cache performance benchmarking suite that measures cache beh
   - **Pointer Chasing** - Highlights cache misses when following linked structures
 
 - **Parameterized Tests** - Vary array sizes, strides, iterations, and access patterns
+- **Comprehensive Test Suite** - Run multiple tests automatically with `--comprehensive` flag
 - **Cross-Platform** - Works on Windows and Linux/macOS with automatic platform detection
 - **Multiple Output Formats** - CSV and JSON output for flexible analysis
 - **Python Visualization** - Generate graphs and plots from benchmark results
@@ -64,6 +65,19 @@ gcc -O2 -Wall -std=c11 -o benchmark benchmark.c -lrt
 ./benchmark --benchmark stride --stride 16 --size 1048576 --format csv
 ```
 
+**Run comprehensive test suite (multiple sizes/strides automatically):**
+```bash
+./benchmark --comprehensive --iterations 1000 --format csv > results.csv
+```
+
+This automatically runs:
+- Sequential vs Random: 7 different sizes (1KB to 4MB)
+- Stride: 9 different stride values (1, 2, 4, 8, 16, 32, 64, 128, 256)
+- AoS vs SoA: 7 different sizes
+- Pointer Chasing: 7 different sizes
+
+Total: 45 data points for comprehensive visualizations.
+
 ### Command-Line Options
 
 - `--benchmark <name>` - Select benchmark: `sequential`, `stride`, `aos-soa`, `pointer-chasing`, or `all` (default: `all`)
@@ -71,6 +85,7 @@ gcc -O2 -Wall -std=c11 -o benchmark benchmark.c -lrt
 - `--stride <n>` - Stride value for stride benchmark (default: 1)
 - `--iterations <n>` - Number of iterations (default: 1000000)
 - `--format <csv|json>` - Output format (default: `csv`)
+- `--comprehensive` - Run comprehensive test suite with multiple sizes/strides automatically
 - `--help` - Show help message
 
 ### Visualization
@@ -226,6 +241,11 @@ Structured format with metadata:
    ```bash
    make
    ./benchmark --benchmark all --format csv > results.csv
+   ```
+
+   **Or run comprehensive test suite for more data points:**
+   ```bash
+   ./benchmark --comprehensive --iterations 1000 --format csv > results.csv
    ```
 
 2. **Visualize results:**
