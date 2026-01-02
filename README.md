@@ -22,7 +22,8 @@ A comprehensive CPU cache performance benchmarking suite that measures cache beh
 
 - C compiler (GCC, Clang, or MSVC)
 - Make (optional, for using Makefile)
-- Python 3.7+ with matplotlib and numpy (for visualization)
+- Python 3.7+ (for visualization)
+- Python packages: matplotlib and numpy (install via pip or venv)
 
 ### Compilation
 
@@ -67,7 +68,14 @@ gcc -O2 -Wall -std=c11 -o benchmark benchmark.c -lrt
 
 **Run comprehensive test suite (multiple sizes/strides automatically):**
 ```bash
-./benchmark --comprehensive --iterations 1000 --format csv > results.csv
+# Automatically creates results.csv (default)
+./benchmark --comprehensive
+
+# Or specify custom output file
+./benchmark --comprehensive --output my_results.csv
+
+# Or use shell redirection
+./benchmark --comprehensive > custom_file.csv
 ```
 
 This automatically runs:
@@ -85,29 +93,41 @@ Total: 45 data points for comprehensive visualizations.
 - `--stride <n>` - Stride value for stride benchmark (default: 1)
 - `--iterations <n>` - Number of iterations (default: 1000000)
 - `--format <csv|json>` - Output format (default: `csv`)
+- `--output <file>` - Write output to file (default: stdout)
 - `--comprehensive` - Run comprehensive test suite with multiple sizes/strides automatically
 - `--help` - Show help message
 
 ### Visualization
 
-**Install Python dependencies:**
+**Set up Python virtual environment (recommended):**
+```bash
+python3 -m venv venv
+./venv/bin/pip install matplotlib numpy
+```
+
+**Or install Python dependencies globally:**
 ```bash
 pip install matplotlib numpy
 ```
 
-**Visualize all benchmarks:**
+**Visualize all benchmarks (using venv):**
+```bash
+./venv/bin/python visualize.py results.csv --benchmark all --output plots
+```
+
+**Or without venv:**
 ```bash
 python visualize.py results.csv --benchmark all --output plots
 ```
 
 **Visualize a specific benchmark:**
 ```bash
-python visualize.py results.csv --benchmark sequential --output sequential_plot.png
+./venv/bin/python visualize.py results.csv --benchmark sequential --output sequential_plot.png
 ```
 
 **Visualize from JSON:**
 ```bash
-python visualize.py results.json --benchmark stride
+./venv/bin/python visualize.py results.json --benchmark stride
 ```
 
 ### Visualization Options
@@ -250,6 +270,10 @@ Structured format with metadata:
 
 2. **Visualize results:**
    ```bash
+   # Using virtual environment (recommended)
+   ./venv/bin/python visualize.py results.csv --benchmark all --output cache_benchmarks
+   
+   # Or without venv
    python visualize.py results.csv --benchmark all --output cache_benchmarks
    ```
 

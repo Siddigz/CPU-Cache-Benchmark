@@ -380,6 +380,7 @@ void print_usage(const char* prog_name) {
     printf("  --stride <n>          Stride value for stride benchmark (default: 1)\n");
     printf("  --iterations <n>      Number of iterations (default: 1000000)\n");
     printf("  --format <csv|json>   Output format (default: csv)\n");
+    printf("  --output <file>       Write output to file (default: stdout)\n");
     printf("  --comprehensive       Run comprehensive test suite with multiple sizes/strides\n");
     printf("  --help                Show this help message\n");
 }
@@ -390,6 +391,8 @@ int main(int argc, char *argv[]) {
     int stride = 1;
     int iterations = default_iterations;
     bool comprehensive = false;
+    bool iterations_set = false;
+    const char* output_file = NULL;
     
     // Parse arguments
     for (int i = 1; i < argc; i++) {
@@ -401,6 +404,7 @@ int main(int argc, char *argv[]) {
             stride = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--iterations") == 0 && i + 1 < argc) {
             iterations = atoi(argv[++i]);
+            iterations_set = true;
         } else if (strcmp(argv[i], "--format") == 0 && i + 1 < argc) {
             if (strcmp(argv[i + 1], "json") == 0) {
                 output_format = OUTPUT_JSON;
@@ -408,6 +412,8 @@ int main(int argc, char *argv[]) {
                 output_format = OUTPUT_CSV;
             }
             i++;
+        } else if (strcmp(argv[i], "--output") == 0 && i + 1 < argc) {
+            output_file = argv[++i];
         } else if (strcmp(argv[i], "--comprehensive") == 0) {
             comprehensive = true;
         } else if (strcmp(argv[i], "--help") == 0) {
@@ -416,14 +422,45 @@ int main(int argc, char *argv[]) {
         }
     }
     
-    // If comprehensive mode, run comprehensive suite
+    // If comprehensive mode, set defaults and run comprehensive suite
     if (comprehensive) {
+        // Use lower default iterations for comprehensive mode (1000 instead of 1M)
+        // This prevents extremely long runtimes since we're running 45 tests
+        if (!iterations_set) {
+            iterations = 1000;
+        } else if (iterations > 10000) {
+            fprintf(stderr, "Warning: Using %d iterations in comprehensive mode will take a very long time (45 tests total)\n", iterations);
+            fprintf(stderr, "Consider using --iterations 1000 for faster results\n");
+        }
         if (iterations <= 0) {
             fprintf(stderr, "Error: iterations must be greater than 0 (got %d)\n", iterations);
             return 1;
         }
+        // Default output file for comprehensive mode
+        if (output_file == NULL) {
+            output_file = "results.csv";
+        }
+        
+        // Redirect stdout to file
+        if (output_file != NULL) {
+            FILE *out = freopen(output_file, "w", stdout);
+            if (out == NULL) {
+                fprintf(stderr, "Error: Cannot open output file '%s' for writing\n", output_file);
+                return 1;
+            }
+        }
+        
         run_comprehensive_benchmarks(iterations);
         return 0;
+    }
+    
+    // Redirect stdout to file if --output is specified (for non-comprehensive mode)
+    if (output_file != NULL) {
+        FILE *out = freopen(output_file, "w", stdout);
+        if (out == NULL) {
+            fprintf(stderr, "Error: Cannot open output file '%s' for writing\n", output_file);
+            return 1;
+        }
     }
     
     // Validate input parameters for normal mode
