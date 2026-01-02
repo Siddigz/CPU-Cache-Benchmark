@@ -29,9 +29,20 @@ def load_data(filename):
         with open(path, 'r') as f:
             return json.load(f)
     else:
-        # Assume CSV
+        # Assume CSV - try different encodings
         data = []
-        with open(path, 'r') as f:
+        encodings = ['utf-8-sig', 'utf-8', 'latin-1', 'cp1252']
+        for encoding in encodings:
+            try:
+                with open(path, 'r', encoding=encoding, newline='') as f:
+                    reader = csv.DictReader(f)
+                    for row in reader:
+                        data.append(row)
+                return data
+            except (UnicodeDecodeError, UnicodeError):
+                continue
+        # If all encodings fail, try with errors='replace'
+        with open(path, 'r', encoding='utf-8', errors='replace', newline='') as f:
             reader = csv.DictReader(f)
             for row in reader:
                 data.append(row)
@@ -48,30 +59,34 @@ def parse_csv_data(data):
     }
     
     for row in data:
-        bench_type = row['benchmark']
+        bench_type = row.get('benchmark', '').strip()
         if bench_type == 'sequential-vs-random':
-            pattern = row['parameter']
-            benchmarks[bench_type][pattern].append({
-                'size': int(row['size']),
-                'time_ns': float(row['time_ns'])
-            })
+            pattern = row.get('parameter', '').strip()
+            if pattern and row.get('time_ns'):
+                benchmarks[bench_type][pattern].append({
+                    'size': int(row['size']),
+                    'time_ns': float(row['time_ns'])
+                })
         elif bench_type == 'stride':
-            benchmarks[bench_type].append({
-                'stride': int(row['parameter']),
-                'size': int(row['size']),
-                'time_ns': float(row['time_ns'])
-            })
+            if row.get('time_ns'):
+                benchmarks[bench_type].append({
+                    'stride': int(row['parameter']),
+                    'size': int(row['size']),
+                    'time_ns': float(row['time_ns'])
+                })
         elif bench_type == 'aos-soa':
-            layout = row['parameter']
-            benchmarks[bench_type][layout].append({
-                'size': int(row['size']),
-                'time_ns': float(row['time_ns'])
-            })
+            layout = row.get('parameter', '').strip()
+            if layout and row.get('time_ns'):
+                benchmarks[bench_type][layout].append({
+                    'size': int(row['size']),
+                    'time_ns': float(row['time_ns'])
+                })
         elif bench_type == 'pointer-chasing':
-            benchmarks[bench_type].append({
-                'size': int(row['size']),
-                'time_ns': float(row['time_ns'])
-            })
+            if row.get('time_ns'):
+                benchmarks[bench_type].append({
+                    'size': int(row['size']),
+                    'time_ns': float(row['time_ns'])
+                })
     
     return benchmarks
 
