@@ -254,7 +254,7 @@ void benchmark_pointer_chasing(size_t count, int iterations) {
     double chase_ns = (end - start) / chases;
     
     if (output_format == OUTPUT_CSV) {
-        printf("pointer-chasing,%zu,%d,%f\n", count * sizeof(Node), iterations, chase_ns);
+        printf("pointer-chasing,-,%zu,%d,%f\n", count * sizeof(Node), iterations, chase_ns);
     } else {
         printf("  {\n    \"type\": \"pointer-chasing\",\n    \"count\": %zu,\n    \"iterations\": %d,\n    \"time_ns\": %f\n  }", count, iterations, chase_ns);
     }

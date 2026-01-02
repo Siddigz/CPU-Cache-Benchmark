@@ -50,28 +50,46 @@ def parse_csv_data(data):
     for row in data:
         bench_type = row['benchmark']
         if bench_type == 'sequential-vs-random':
-            pattern = row['parameter']
-            benchmarks[bench_type][pattern].append({
-                'size': int(row['size']),
-                'time_ns': float(row['time_ns'])
-            })
+            pattern = row.get('parameter', '')
+            if pattern and row.get('time_ns'):
+                benchmarks[bench_type][pattern].append({
+                    'size': int(row['size']),
+                    'time_ns': float(row['time_ns'])
+                })
         elif bench_type == 'stride':
-            benchmarks[bench_type].append({
-                'stride': int(row['parameter']),
-                'size': int(row['size']),
-                'time_ns': float(row['time_ns'])
-            })
+            if row.get('parameter') and row.get('time_ns'):
+                benchmarks[bench_type].append({
+                    'stride': int(row['parameter']),
+                    'size': int(row['size']),
+                    'time_ns': float(row['time_ns'])
+                })
         elif bench_type == 'aos-soa':
-            layout = row['parameter']
-            benchmarks[bench_type][layout].append({
-                'size': int(row['size']),
-                'time_ns': float(row['time_ns'])
-            })
+            layout = row.get('parameter', '')
+            if layout and row.get('time_ns'):
+                benchmarks[bench_type][layout].append({
+                    'size': int(row['size']),
+                    'time_ns': float(row['time_ns'])
+                })
         elif bench_type == 'pointer-chasing':
-            benchmarks[bench_type].append({
-                'size': int(row['size']),
-                'time_ns': float(row['time_ns'])
-            })
+            # pointer-chasing CSV format: benchmark,parameter,size,iterations,time_ns
+            # Parameter is "-" (placeholder) for pointer-chasing
+            if row.get('time_ns'):
+                benchmarks[bench_type].append({
+                    'size': int(row['size']),
+                    'time_ns': float(row['time_ns'])
+                })
+            elif row.get('iterations'):  # Handle legacy format where time_ns is None due to column shift
+                try:
+                    # Legacy format: values are shifted - parameter field contains size, size contains iterations, iterations contains time_ns
+                    size_val = int(row.get('parameter', row.get('size', '0')))
+                    time_val = float(row.get('iterations', '0'))
+                    if time_val > 0:
+                        benchmarks[bench_type].append({
+                            'size': size_val,
+                            'time_ns': time_val
+                        })
+                except (ValueError, TypeError):
+                    pass
     
     return benchmarks
 
