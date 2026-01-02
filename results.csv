@@ -1,0 +1,7 @@
+benchmark,parameter,size,iterations,time_ns
+sequential-vs-random,sequential,10240,10000,0.352378
+sequential-vs-random,random,10240,10000,0.491576
+stride,1,10240,10000,0.397483
+aos-soa,aos,10236,10000,0.376618
+aos-soa,soa,10236,10000,0.329057
+pointer-chasing,-,10240,10000,1.246433
