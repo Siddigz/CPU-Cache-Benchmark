@@ -58,3 +58,9 @@ dkms.conf
 *.png
 *.csv
 *.sh
+
+*.exe
+*.txt
+*.csv
+benchmark
+

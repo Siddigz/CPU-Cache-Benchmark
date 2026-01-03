@@ -131,6 +131,46 @@ def parse_json_data(data):
     return benchmarks
 
 
+def calculate_stats(data):
+    """Calculate mean, min, max, and standard deviation"""
+    if not data:
+        return None
+    return {
+        'mean': np.mean(data),
+        'min': np.min(data),
+        'max': np.max(data),
+        'std': np.std(data)
+    }
+
+
+def save_stats_file(filename, title, stats_dict, analysis=None):
+    """Save statistics to a text file"""
+    try:
+        with open(filename, 'w') as f:
+            f.write(f"{title}\n")
+            f.write("=" * len(title) + "\n\n")
+            
+            f.write("Statistics:\n")
+            f.write("-" * 20 + "\n")
+            
+            for series_name, stats in stats_dict.items():
+                if stats:
+                    f.write(f"\n{series_name}:\n")
+                    f.write(f"  Mean: {stats['mean']:.4f} ns\n")
+                    f.write(f"  Min:  {stats['min']:.4f} ns\n")
+                    f.write(f"  Max:  {stats['max']:.4f} ns\n")
+                    f.write(f"  Std:  {stats['std']:.4f} ns\n")
+            
+            if analysis:
+                f.write("\nAnalysis:\n")
+                f.write("-" * 20 + "\n")
+                f.write(analysis + "\n")
+            
+        print(f"Saved statistics to {filename}")
+    except Exception as e:
+        print(f"Error saving statistics to {filename}: {e}", file=sys.stderr)
+
+
 def plot_sequential_random(benchmarks, output_file=None):
     """Plot sequential vs random access comparison"""
     seq_data = benchmarks['sequential-vs-random']['sequential']
@@ -162,6 +202,19 @@ def plot_sequential_random(benchmarks, output_file=None):
             ax.text(cache_size, ax.get_ylim()[1] * 0.9, label, rotation=90, va='top', fontsize=9)
     
     plt.tight_layout()
+    
+    # Save statistics
+    txt_filename = "results_sequential.txt"
+    if output_file:
+        txt_filename = str(Path(output_file).with_suffix('.txt'))
+        
+    stats = {
+        'Sequential Access': calculate_stats(seq_times),
+        'Random Access': calculate_stats(rand_times)
+    }
+    
+    save_stats_file(txt_filename, "Sequential vs Random Access Analysis", stats)
+
     if output_file:
         plt.savefig(output_file, dpi=300, bbox_inches='tight')
         print(f"Saved plot to {output_file}")
@@ -195,6 +248,18 @@ def plot_stride(benchmarks, output_file=None):
     ax.set_xscale('log', base=2)
     
     plt.tight_layout()
+    
+    # Save statistics
+    txt_filename = "results_stride.txt"
+    if output_file:
+        txt_filename = str(Path(output_file).with_suffix('.txt'))
+        
+    stats = {
+        'Stride Access': calculate_stats(avg_times)
+    }
+    
+    save_stats_file(txt_filename, "Stride Access Analysis", stats)
+    
     if output_file:
         plt.savefig(output_file, dpi=300, bbox_inches='tight')
         print(f"Saved plot to {output_file}")
@@ -232,6 +297,19 @@ def plot_aos_soa(benchmarks, output_file=None):
     ax.grid(True, alpha=0.3, axis='y')
     
     plt.tight_layout()
+    
+    # Save statistics
+    txt_filename = "results_aos_soa.txt"
+    if output_file:
+        txt_filename = str(Path(output_file).with_suffix('.txt'))
+        
+    stats = {
+        'Array of Structs (AoS)': calculate_stats(aos_times),
+        'Struct of Arrays (SoA)': calculate_stats(soa_times)
+    }
+    
+    save_stats_file(txt_filename, "AoS vs SoA Analysis", stats)
+    
     if output_file:
         plt.savefig(output_file, dpi=300, bbox_inches='tight')
         print(f"Saved plot to {output_file}")
@@ -266,6 +344,18 @@ def plot_pointer_chasing(benchmarks, output_file=None):
             ax.text(cache_size, ax.get_ylim()[1] * 0.9, label, rotation=90, va='top', fontsize=9)
     
     plt.tight_layout()
+    
+    # Save statistics
+    txt_filename = "results_pointer_chasing.txt"
+    if output_file:
+        txt_filename = str(Path(output_file).with_suffix('.txt'))
+        
+    stats = {
+        'Pointer Chasing': calculate_stats(times)
+    }
+    
+    save_stats_file(txt_filename, "Pointer Chasing Analysis", stats)
+    
     if output_file:
         plt.savefig(output_file, dpi=300, bbox_inches='tight')
         print(f"Saved plot to {output_file}")
