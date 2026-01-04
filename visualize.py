@@ -11,11 +11,205 @@ import argparse
 import matplotlib.pyplot as plt
 import numpy as np
 from pathlib import Path
+import subprocess
+import platform
+import re
 
-# Typical cache sizes (L1, L2, L3) - adjust for your CPU
-L1_CACHE_SIZE = 32 * 1024  # 32 KB
-L2_CACHE_SIZE = 256 * 1024  # 256 KB
-L3_CACHE_SIZE = 8 * 1024 * 1024  # 8 MB
+def get_cache_sizes():
+    """
+    Attempt to detect CPU cache sizes (L1, L2, L3) in bytes.
+    Returns tuple (l1, l2, l3). Uses defaults if detection fails.
+    """
+    # Defaults
+    l1 = 32 * 1024
+    l2 = 256 * 1024
+    l3 = 8 * 1024 * 1024
+    
+    system = platform.system()
+    
+    try:
+        if system == 'Linux':
+            # Try reading from sysfs for cpu0 (assuming symmetric cores)
+            base_path = Path("/sys/devices/system/cpu/cpu0/cache")
+            if base_path.exists():
+                detected_l1 = None
+                detected_l2 = None
+                detected_l3 = None
+                
+                for index in base_path.glob("index*"):
+                    try:
+                        with open(index / "level", "r") as f:
+                            level = int(f.read().strip())
+                        with open(index / "type", "r") as f:
+                            ctype = f.read().strip()
+                        with open(index / "size", "r") as f:
+                            size_str = f.read().strip()
+                            
+                        # Parse size (e.g., "32K", "256K", "8192K", "8M")
+                        unit_mult = 1
+                        if size_str.endswith('K'):
+                            unit_mult = 1024
+                            size_val = int(size_str[:-1])
+                        elif size_str.endswith('M'):
+                            unit_mult = 1024 * 1024
+                            size_val = int(size_str[:-1])
+                        else:
+                            size_val = int(size_str)
+                        
+                        size_bytes = size_val * unit_mult
+                        
+                        if level == 1 and ctype == "Data":
+                            detected_l1 = size_bytes
+                        elif level == 2:
+                            detected_l2 = size_bytes
+                        elif level == 3:
+                            detected_l3 = size_bytes
+                    except (ValueError, OSError):
+                        continue
+                
+                if detected_l1: l1 = detected_l1
+                if detected_l2: l2 = detected_l2
+                if detected_l3: l3 = detected_l3
+                
+        elif system == 'Darwin': # macOS
+            try:
+                # Use sysctl
+                def get_sysctl(name):
+                    cmd = ['sysctl', '-n', name]
+                    return int(subprocess.check_output(cmd).decode().strip())
+                
+                l1 = get_sysctl('hw.l1dcachesize')
+                l2 = get_sysctl('hw.l2cachesize')
+                l3 = get_sysctl('hw.l3cachesize')
+            except (subprocess.CalledProcessError, ValueError, FileNotFoundError):
+                pass
+                
+        elif system == 'Windows':
+            # Try using PowerShell to get Cache Memory info
+            cmd = ["powershell", "-Command", "Get-CimInstance -ClassName Win32_CacheMemory | Select-Object -Property Level, MaxCacheSize"]
+            proc = subprocess.run(cmd, capture_output=True, text=True)
+            
+            if proc.returncode == 0:
+                detected_l1 = None
+                detected_l2 = None
+                detected_l3 = None
+                
+                # Also get core count to handle aggregated sizes if necessary
+                core_cmd = ["powershell", "-Command", "Get-CimInstance -ClassName Win32_Processor | Select-Object -Property NumberOfCores"]
+                core_proc = subprocess.run(core_cmd, capture_output=True, text=True)
+                num_cores = 1
+                if core_proc.returncode == 0:
+                    match = re.search(r'\d+', core_proc.stdout)
+                    if match:
+                        num_cores = int(match.group())
+                
+                lines = proc.stdout.strip().split('\n')
+                for line in lines:
+                    parts = line.strip().split()
+                    if len(parts) >= 2 and parts[0].isdigit() and parts[-1].isdigit():
+                        level = int(parts[0])
+                        size_kb = int(parts[-1])
+                        size_bytes = size_kb * 1024
+                        
+                        # Win32_CacheMemory Levels: 3=L1, 4=L2, 5=L3 (usually)
+                        # Heuristic: If size is very large relative to typical per-core sizes, 
+                        # it might be an aggregated total.
+                        
+                        if level == 3: # L1
+                            # L1 is typically 32-64KB. If > 256KB and we have multiple cores, it's likely total.
+                            if size_bytes > 256 * 1024 and num_cores > 1:
+                                size_bytes //= num_cores
+                            detected_l1 = size_bytes
+                        elif level == 4: # L2
+                            # L2 is typically 256KB-1MB. If > 4MB and multiple cores, check carefully.
+                            # But some CPUs have large shared L2. Assuming per-core for L2 is safer if large.
+                            if size_bytes > 4 * 1024 * 1024 and num_cores > 1:
+                                size_bytes //= num_cores
+                            detected_l2 = size_bytes
+                        elif level == 5: # L3
+                            # L3 is usually shared, so take full size.
+                            detected_l3 = size_bytes
+
+                if detected_l1: l1 = detected_l1
+                if detected_l2: l2 = detected_l2
+                if detected_l3: l3 = detected_l3
+
+    except Exception as e:
+        print(f"Warning: Could not detect cache sizes ({e}), using defaults.")
+    
+    return l1, l2, l3
+
+def get_cpu_name():
+    """
+    Attempt to detect CPU name.
+    Returns string CPU name or "Unknown CPU".
+    """
+    cpu_name = "Unknown CPU"
+    system = platform.system()
+    
+    try:
+        if system == 'Linux':
+            try:
+                with open("/proc/cpuinfo", "r") as f:
+                    for line in f:
+                        if "model name" in line:
+                            cpu_name = line.split(":")[1].strip()
+                            break
+            except (IOError, IndexError):
+                pass
+        elif system == 'Darwin':
+            try:
+                cmd = ['sysctl', '-n', 'machdep.cpu.brand_string']
+                cpu_name = subprocess.check_output(cmd).decode().strip()
+            except (subprocess.CalledProcessError, FileNotFoundError):
+                pass
+        elif system == 'Windows':
+            try:
+                cmd = ["powershell", "-Command", "Get-CimInstance -ClassName Win32_Processor | Select-Object -ExpandProperty Name"]
+                proc = subprocess.run(cmd, capture_output=True, text=True)
+                if proc.returncode == 0:
+                    name = proc.stdout.strip()
+                    if name:
+                        cpu_name = name
+            except Exception:
+                pass
+                
+        # Fallback to platform.processor() if specific methods fail and it returns something useful
+        if cpu_name == "Unknown CPU":
+            proc_info = platform.processor()
+            if proc_info:
+                cpu_name = proc_info
+                
+    except Exception:
+        pass
+        
+    return cpu_name
+
+def get_os_name():
+    """
+    Attempt to detect OS name and version.
+    """
+    try:
+        system = platform.system()
+        if system == 'Windows':
+            return f"{system} {platform.release()}"
+        elif system == 'Darwin':
+            return f"macOS {platform.mac_ver()[0]}"
+        elif system == 'Linux':
+            return f"Linux {platform.release()}"
+        return system
+    except Exception:
+        return "Unknown OS"
+
+# Get cache sizes and CPU/OS info
+L1_CACHE_SIZE, L2_CACHE_SIZE, L3_CACHE_SIZE = get_cache_sizes()
+CPU_NAME = get_cpu_name()
+OS_NAME = get_os_name()
+SYSTEM_INFO = f"{CPU_NAME} | {OS_NAME}"
+
+print(f"Detected System: {SYSTEM_INFO}")
+print(f"Using cache sizes: L1={L1_CACHE_SIZE//1024}KB, L2={L2_CACHE_SIZE//1024}KB, L3={L3_CACHE_SIZE//1024//1024}MB")
+
 
 
 def load_data(filename):
@@ -150,7 +344,7 @@ def plot_sequential_random(benchmarks, output_file=None):
     
     ax.set_xlabel('Array Size (bytes)', fontsize=12)
     ax.set_ylabel('Access Time (ns)', fontsize=12)
-    ax.set_title('Sequential vs Random Access Performance', fontsize=14, fontweight='bold')
+    ax.set_title(f'Sequential vs Random Access Performance\n{SYSTEM_INFO}', fontsize=14, fontweight='bold')
     ax.legend(fontsize=11)
     ax.grid(True, alpha=0.3)
     ax.set_xscale('log', base=2)
@@ -206,7 +400,7 @@ def plot_stride(benchmarks, output_file=None):
     
     ax.set_xlabel('Stride', fontsize=12)
     ax.set_ylabel('Access Time (ns)', fontsize=12)
-    ax.set_title('Stride Access Performance', fontsize=14, fontweight='bold')
+    ax.set_title(f'Stride Access Performance\n{SYSTEM_INFO}', fontsize=14, fontweight='bold')
     ax.grid(True, alpha=0.3)
     ax.set_xscale('log', base=2)
     
@@ -253,7 +447,7 @@ def plot_aos_soa(benchmarks, output_file=None):
     
     ax.set_xlabel('Data Size (bytes)', fontsize=12)
     ax.set_ylabel('Access Time (ns)', fontsize=12)
-    ax.set_title('Array of Structs vs Struct of Arrays Performance', fontsize=14, fontweight='bold')
+    ax.set_title(f'Array of Structs vs Struct of Arrays Performance\n{SYSTEM_INFO}', fontsize=14, fontweight='bold')
     ax.set_xticks(x)
     ax.set_xticklabels([f'{s//1024}KB' if s < 1024*1024 else f'{s//(1024*1024)}MB' for s in sizes], rotation=45, ha='right')
     ax.legend(fontsize=11)
@@ -299,7 +493,7 @@ def plot_pointer_chasing(benchmarks, output_file=None):
     
     ax.set_xlabel('Data Size (bytes)', fontsize=12)
     ax.set_ylabel('Access Time per Pointer Dereference (ns)', fontsize=12)
-    ax.set_title('Pointer Chasing Performance', fontsize=14, fontweight='bold')
+    ax.set_title(f'Pointer Chasing Performance\n{SYSTEM_INFO}', fontsize=14, fontweight='bold')
     ax.grid(True, alpha=0.3)
     ax.set_xscale('log', base=2)
     
