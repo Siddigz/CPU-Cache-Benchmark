@@ -1,5 +1,6 @@
 #ifndef _WIN32
-#define _POSIX_C_SOURCE 200809L
+// Linux
+#define _POSIX_C_SOURCE 200809L 
 #endif
 
 #include <stdio.h>
@@ -10,11 +11,12 @@
 #include <stdbool.h>
 
 #ifdef _WIN32
+// Windows
 #include <windows.h>
 #endif
 
-// Cross-platform high-resolution timing
-double now_ns() {
+// Returns current time in nanoseconds
+double now_ns(){
 #ifdef _WIN32
     LARGE_INTEGER freq, counter;
     QueryPerformanceFrequency(&freq);
