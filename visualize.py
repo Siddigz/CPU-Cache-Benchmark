@@ -161,6 +161,22 @@ def plot_sequential_random(benchmarks, output_file=None):
             ax.axvline(x=cache_size, color='red', linestyle='--', alpha=0.5, linewidth=1)
             ax.text(cache_size, ax.get_ylim()[1] * 0.9, label, rotation=90, va='top', fontsize=9)
     
+    # Add statistics text box
+    stats_text = (
+        f"Sequential:\n"
+        f"  Mean: {np.mean(seq_times):.2f} ns\n"
+        f"  Median: {np.median(seq_times):.2f} ns\n"
+        f"  Std Dev: {np.std(seq_times):.2f} ns\n\n"
+        f"Random:\n"
+        f"  Mean: {np.mean(rand_times):.2f} ns\n"
+        f"  Median: {np.median(rand_times):.2f} ns\n"
+        f"  Std Dev: {np.std(rand_times):.2f} ns"
+    )
+    
+    props = dict(boxstyle='round', facecolor='white', alpha=0.8)
+    ax.text(0.02, 0.98, stats_text, transform=ax.transAxes, fontsize=10,
+            verticalalignment='top', bbox=props)
+    
     plt.tight_layout()
     if output_file:
         plt.savefig(output_file, dpi=300, bbox_inches='tight')
@@ -292,6 +308,18 @@ def plot_pointer_chasing(benchmarks, output_file=None):
         if cache_size <= max(sizes):
             ax.axvline(x=cache_size, color='red', linestyle='--', alpha=0.5, linewidth=1)
             ax.text(cache_size, ax.get_ylim()[1] * 0.9, label, rotation=90, va='top', fontsize=9)
+    
+    # Add statistics text box
+    stats_text = (
+        f"Statistics:\n"
+        f"  Mean: {np.mean(times):.2f} ns\n"
+        f"  Median: {np.median(times):.2f} ns\n"
+        f"  Std Dev: {np.std(times):.2f} ns"
+    )
+    
+    props = dict(boxstyle='round', facecolor='white', alpha=0.8)
+    ax.text(0.02, 0.98, stats_text, transform=ax.transAxes, fontsize=10,
+            verticalalignment='top', bbox=props)
     
     plt.tight_layout()
     if output_file:
