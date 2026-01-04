@@ -60,7 +60,7 @@ dkms.conf
 *.sh
 
 *.exe
-*.txt
 *.csv
 benchmark
 
+venv/
