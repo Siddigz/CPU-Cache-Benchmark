@@ -211,7 +211,6 @@ print(f"Detected System: {SYSTEM_INFO}")
 print(f"Using cache sizes: L1={L1_CACHE_SIZE//1024}KB, L2={L2_CACHE_SIZE//1024}KB, L3={L3_CACHE_SIZE//1024//1024}MB")
 
 
-
 def load_data(filename):
     """Load benchmark data from CSV or JSON file"""
     path = Path(filename)
