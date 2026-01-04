@@ -10,278 +10,125 @@ A comprehensive CPU cache performance benchmarking suite that measures cache beh
   - **Array of Structs vs Struct of Arrays** - Demonstrates how data layout influences cache efficiency
   - **Pointer Chasing** - Highlights cache misses when following linked structures
 
-- **Parameterized Tests** - Vary array sizes, strides, iterations, and access patterns
-- **Comprehensive Test Suite** - Run multiple tests automatically with `--comprehensive` flag
-- **Cross-Platform** - Works on Windows and Linux/macOS with automatic platform detection
-- **Multiple Output Formats** - CSV and JSON output for flexible analysis
-- **Python Visualization** - Generate graphs and plots from benchmark results
+- **Smart Visualization**
+  - **Automatic Hardware Detection** - Automatically detects your CPU model, L1/L2/L3 cache sizes, and OS
+  - **Statistical Analysis** - Calculates mean, median, and standard deviation for performance metrics
+  - **Annotated Plots** - Visualizes cache boundaries directly on performance graphs
 
-## Building
+- **Flexible & Portable**
+  - **Cross-Platform** - Works on Windows, Linux, and macOS
+  - **Parameterized Tests** - Vary array sizes, strides, iterations, and access patterns
+  - **Multiple Output Formats** - CSV and JSON output for flexible analysis
 
-### Prerequisites
+## Example Results
 
-- C compiler (GCC, Clang, or MSVC)
-- Make (optional, for using Makefile)
-- Python 3.7+ (for visualization)
-- Python packages: matplotlib and numpy (install via pip or venv)
+The following plots were generated on **AMD Ryzen 7 6800HS with Radeon Graphics | Windows 11**:
 
-### Compilation
+### Sequential vs Random Access
+![Sequential vs Random](/Example%20results/plots_sequential.png)
+*Shows the massive performance gap between sequential access (cache-friendly) and random access (cache-thrashing).*
 
-**Using Make:**
+### Pointer Chasing
+![Pointer Chasing](/Example%20results/plots_pointer_chasing.png)
+*Demonstrates the latency cost of pointer dereferences, with clear performance steps at L1, L2, and L3 cache boundaries.*
+
+### Stride Access
+![Stride Access](/Example%20results/plots_stride.png)
+*Illustrates how performance degrades as the stride increases and spatial locality is lost.*
+
+### Data Layout (AoS vs SoA)
+![AoS vs SoA](/Example%20results/plots_aos_soa.png)
+*Compares the performance impact of different data layouts for structured data.*
+
+## Quick Start
+
+### 1. Build
 ```bash
-make
-```
-
-**Manual compilation (Windows):**
-```bash
+# Windows (no make)
 gcc -O2 -Wall -std=c11 -o benchmark.exe benchmark.c
+
+# Linux/macOS
+make
+# or: gcc -O2 -Wall -std=c11 -o benchmark benchmark.c -lrt
 ```
 
-**Manual compilation (Linux/macOS):**
+### 2. Run Benchmarks
+Run the comprehensive suite to generate data across all sizes and patterns:
 ```bash
-gcc -O2 -Wall -std=c11 -o benchmark benchmark.c -lrt
+./benchmark --comprehensive --output results.csv
 ```
 
-## Usage
-
-### Running Benchmarks
-
-**Run all benchmarks with default settings:**
+### 3. Visualize
+Generate plots from your results:
 ```bash
-./benchmark --format csv > results.csv
+# Install dependencies
+pip install -r requirements.txt
+
+# Generate plots
+python visualize.py results.csv --output plots
+```
+This will create `plots_sequential.png`, `plots_pointer_chasing.png`, etc.
+
+## Detailed Usage
+
+### CLI Options (`benchmark`)
+
+```text
+Usage: ./benchmark [OPTIONS]
+
+Options:
+  --benchmark <name>    Benchmark to run: sequential, stride, aos-soa, pointer-chasing, all (default: all)
+  --size <bytes>        Array size in bytes (default: 1048576 = 1MB)
+  --stride <n>          Stride value for stride benchmark (default: 1)
+  --iterations <n>      Number of iterations (default: 1000000)
+  --format <csv|json>   Output format (default: csv)
+  --output <file>       Write output to file (default: stdout)
+  --comprehensive       Run comprehensive test suite with multiple sizes/strides
+  --help                Show this help message
 ```
 
-**Run a specific benchmark:**
-```bash
-./benchmark --benchmark sequential --size 1048576 --iterations 1000000 --format csv
+### Visualization Options (`visualize.py`)
+
+```text
+Usage: python visualize.py input_file [OPTIONS]
+
+Arguments:
+  input_file            Input CSV or JSON file with benchmark results
+
+Options:
+  --benchmark <name>    Which benchmark to visualize (default: all)
+  --output <file>       Output file prefix for plots (default: display interactively)
 ```
-
-**Run with JSON output:**
-```bash
-./benchmark --benchmark all --format json > results.json
-```
-
-**Run stride benchmark with custom stride:**
-```bash
-./benchmark --benchmark stride --stride 16 --size 1048576 --format csv
-```
-
-**Run comprehensive test suite (multiple sizes/strides automatically):**
-```bash
-# Automatically creates results.csv (default)
-./benchmark --comprehensive
-
-# Or specify custom output file
-./benchmark --comprehensive --output my_results.csv
-
-# Or use shell redirection
-./benchmark --comprehensive > custom_file.csv
-```
-
-This automatically runs:
-- Sequential vs Random: 7 different sizes (1KB to 4MB)
-- Stride: 9 different stride values (1, 2, 4, 8, 16, 32, 64, 128, 256)
-- AoS vs SoA: 7 different sizes
-- Pointer Chasing: 7 different sizes
-
-Total: 45 data points for comprehensive visualizations.
-
-### Command-Line Options
-
-- `--benchmark <name>` - Select benchmark: `sequential`, `stride`, `aos-soa`, `pointer-chasing`, or `all` (default: `all`)
-- `--size <bytes>` - Array/data size in bytes (default: 1048576 = 1MB)
-- `--stride <n>` - Stride value for stride benchmark (default: 1)
-- `--iterations <n>` - Number of iterations (default: 1000000)
-- `--format <csv|json>` - Output format (default: `csv`)
-- `--output <file>` - Write output to file (default: stdout)
-- `--comprehensive` - Run comprehensive test suite with multiple sizes/strides automatically
-- `--help` - Show help message
-
-### Visualization
-
-**Set up Python virtual environment (recommended):**
-```bash
-python3 -m venv venv
-./venv/bin/pip install matplotlib numpy
-```
-
-**Or install Python dependencies globally:**
-```bash
-pip install matplotlib numpy
-```
-
-**Visualize all benchmarks (using venv):**
-```bash
-./venv/bin/python visualize.py results.csv --benchmark all --output plots
-```
-
-**Or without venv:**
-```bash
-python visualize.py results.csv --benchmark all --output plots
-```
-
-**Visualize a specific benchmark:**
-```bash
-./venv/bin/python visualize.py results.csv --benchmark sequential --output sequential_plot.png
-```
-
-**Visualize from JSON:**
-```bash
-./venv/bin/python visualize.py results.json --benchmark stride
-```
-
-### Visualization Options
-
-- `input_file` - Input CSV or JSON file with benchmark results (required)
-- `--benchmark <name>` - Which benchmark to visualize: `sequential`, `stride`, `aos-soa`, `pointer-chasing`, or `all` (default: `all`)
-- `--output <file>` - Output file for plot (default: display interactively)
 
 ## Benchmark Explanations
 
 ### 1. Sequential vs Random Access
-
-**What it measures:** Spatial locality and cache line utilization
-
-**How it works:**
-- Sequential: Accesses array elements in order (0, 1, 2, 3, ...)
-- Random: Accesses array elements in shuffled order
-
-**Expected results:** Sequential access is significantly faster because:
-- Cache lines are loaded in 64-byte chunks
-- Sequential access maximizes cache line reuse
-- Random access causes frequent cache misses
-
-**Example:**
-```bash
-./benchmark --benchmark sequential --size 1048576 --format csv
-```
+**What it measures:** Spatial locality and cache line utilization.
+- **Sequential:** Accesses array elements in order `(0, 1, 2, 3...)`. Maximizes cache line reuse.
+- **Random:** Accesses elements in shuffled order. Causes frequent cache misses.
 
 ### 2. Stride Access
+**What it measures:** How cache efficiency drops as memory access "skips" over data.
+- Accesses elements with a fixed stride `(1, 2, 4, 8, 16...)`.
+- Larger strides mean fewer useful data items are loaded per cache line fetch.
 
-**What it measures:** Cache line utilization with varying stride distances
-
-**How it works:**
-- Accesses array elements with a fixed stride (1, 2, 4, 8, 16, 32, 64, 128, etc.)
-- Smaller strides utilize cache lines better
-
-**Expected results:**
-- Stride 1: Best performance (full cache line utilization)
-- Stride 64: Poor performance (one element per cache line)
-- Larger strides: Performance degrades as cache misses increase
-
-**Example:**
-```bash
-./benchmark --benchmark stride --stride 16 --size 1048576 --format csv
-```
-
-### 3. Array of Structs vs Struct of Arrays
-
-**What it measures:** Data layout impact on cache efficiency
-
-**How it works:**
-- **AoS (Array of Structs):** `struct {int x, y, z;} points[N];`
-- **SoA (Struct of Arrays):** `int x[N], y[N], z[N];`
-- Accesses only one field across all elements
-
-**Expected results:**
-- SoA is typically faster when accessing one field because:
-  - Better spatial locality (contiguous memory)
-  - More cache-friendly data access pattern
-- AoS is better when accessing all fields together
-
-**Example:**
-```bash
-./benchmark --benchmark aos-soa --size 1048576 --format csv
-```
+### 3. AoS vs SoA (Data Layout)
+**What it measures:** The impact of data structure layout on cache efficiency.
+- **AoS (Array of Structs):** `struct {int x, y, z;} points[N];` - Good for accessing all fields of one object.
+- **SoA (Struct of Arrays):** `int x[N], y[N], z[N];` - Better for SIMD and accessing single fields across many objects.
 
 ### 4. Pointer Chasing
-
-**What it measures:** Cache miss penalties for indirect memory access
-
-**How it works:**
-- Creates a linked list with nodes scattered in memory
-- Follows pointers through the linked structure
-- Each dereference may cause a cache miss
-
-**Expected results:**
-- Much slower than sequential access
-- Performance degrades as data size exceeds cache levels
-- Demonstrates why pointer-heavy data structures can be slow
-
-**Example:**
-```bash
-./benchmark --benchmark pointer-chasing --size 1048576 --format csv
-```
-
-## Output Formats
-
-### CSV Format
-
-Simple comma-separated values, easy to import into spreadsheets:
-
-```csv
-benchmark,parameter,size,iterations,time_ns
-sequential-vs-random,sequential,1048576,1000000,0.523
-sequential-vs-random,random,1048576,1000000,12.345
-stride,16,1048576,1000000,1.234
-```
-
-### JSON Format
-
-Structured format with metadata:
-
-```json
-{
-  "benchmarks": [
-    {
-      "type": "sequential-vs-random",
-      "array_size": 1048576,
-      "iterations": 1000000,
-      "results": [
-        {"pattern": "sequential", "time_ns": 0.523},
-        {"pattern": "random", "time_ns": 12.345}
-      ]
-    }
-  ]
-}
-```
+**What it measures:** Pure latency of memory accesses (pointer walking).
+- Creates a linked list with nodes scattered randomly in memory.
+- Walking the list requires waiting for each memory fetch to complete before knowing the address of the next node.
+- This serial dependency makes it extremely sensitive to latency and practically eliminates instruction-level parallelism.
 
 ## Technical Details
 
-- **Timing:** High-resolution timing using platform-specific APIs:
-  - Windows: `QueryPerformanceCounter()` (nanosecond precision)
-  - Linux/macOS: `clock_gettime(CLOCK_MONOTONIC)` (nanosecond precision)
-- **Memory:** Full control over memory layout using standard C allocation
-- **Portability:** Cross-platform conditional compilation (#ifdef)
-- **Optimization:** Compiled with `-O2` for realistic performance measurements
-
-## Example Workflow
-
-1. **Run benchmarks:**
-   ```bash
-   make
-   ./benchmark --benchmark all --format csv > results.csv
-   ```
-
-   **Or run comprehensive test suite for more data points:**
-   ```bash
-   ./benchmark --comprehensive --iterations 1000 --format csv > results.csv
-   ```
-
-2. **Visualize results:**
-   ```bash
-   # Using virtual environment (recommended)
-   ./venv/bin/python visualize.py results.csv --benchmark all --output cache_benchmarks
-   
-   # Or without venv
-   python visualize.py results.csv --benchmark all --output cache_benchmarks
-   ```
-
-3. **Analyze patterns:**
-   - Look for performance cliffs at cache boundaries (L1, L2, L3)
-   - Compare sequential vs random access times
-   - Observe stride impact on cache line utilization
+- **Timing:** Uses high-resolution platform APIs (`QueryPerformanceCounter` on Windows, `clock_gettime` on POSIX).
+- **Compilation:** `-O2` optimization level ensures realistic code generation while preventing the compiler from optimizing away the memory accesses entirely (variables are marked `volatile` where necessary).
+- **Hardware Detection:** Python script uses `platform`, `subprocess` (PowerShell on Windows, `sysctl` on macOS, `/sys` on Linux) to detect exact hardware specifications.
 
 ## License
 
-This project is provided as-is for educational and research purposes.
+This project is open source and provided for educational and research purposes.
