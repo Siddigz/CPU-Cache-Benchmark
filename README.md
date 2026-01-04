@@ -61,11 +61,24 @@ Run the comprehensive suite to generate data across all sizes and patterns:
 ### 3. Visualize
 Generate plots from your results:
 ```bash
+# Create and activate virtual environment (recommended)
+# Windows
+python -m venv venv
+venv\Scripts\activate
+
+# Linux/macOS
+python3 -m venv venv
+source venv/bin/activate
+
 # Install dependencies
 pip install -r requirements.txt
 
 # Generate plots
+# Windows
 python visualize.py results.csv --output plots
+
+# Linux/macOS
+python3 visualize.py results.csv --output plots
 ```
 This will create `plots_sequential.png`, `plots_pointer_chasing.png`, etc.
 

@@ -349,10 +349,16 @@ def plot_sequential_random(benchmarks, output_file=None):
     ax.set_xscale('log', base=2)
     
     # Add cache size annotations
+    min_size = min(sizes)
+    max_size = max(sizes)
     for cache_size, label in [(L1_CACHE_SIZE, 'L1'), (L2_CACHE_SIZE, 'L2'), (L3_CACHE_SIZE, 'L3')]:
-        if cache_size <= max(sizes):
+        # For log-scale plots, show cache lines if they're within the visible range
+        # Use a more lenient check for log scale: between min/10 and max*10 to account for log scale
+        if min_size / 10 <= cache_size <= max_size * 10:
             ax.axvline(x=cache_size, color='red', linestyle='--', alpha=0.5, linewidth=1)
-            ax.text(cache_size, ax.get_ylim()[1] * 0.9, label, rotation=90, va='top', fontsize=9)
+            ax.text(cache_size, ax.get_ylim()[1] * 0.9, label, rotation=0, va='bottom', ha='center',
+                   fontsize=11, fontweight='bold', color='black',
+                   bbox=dict(boxstyle='round,pad=0.3', facecolor='white', edgecolor='black', alpha=0.8))
     
     # Add statistics text box
     stats_text = (
@@ -452,6 +458,39 @@ def plot_aos_soa(benchmarks, output_file=None):
     ax.legend(fontsize=11)
     ax.grid(True, alpha=0.3, axis='y')
     
+    # Add cache size annotations
+    min_size = min(sizes)
+    max_size = max(sizes)
+    for cache_size, label in [(L1_CACHE_SIZE, 'L1'), (L2_CACHE_SIZE, 'L2'), (L3_CACHE_SIZE, 'L3')]:
+        if min_size <= cache_size <= max_size:
+            # Find the x position by interpolating between bar positions
+            # Check if cache_size exactly matches a tested size
+            if cache_size in sizes:
+                x_pos = sizes.index(cache_size)
+            else:
+                # Find the two adjacent sizes that bracket the cache size
+                # Use log interpolation since sizes typically increase exponentially
+                for i in range(len(sizes) - 1):
+                    if sizes[i] <= cache_size <= sizes[i + 1]:
+                        # Linear interpolation on log scale
+                        log_cache = np.log(cache_size)
+                        log_small = np.log(sizes[i])
+                        log_large = np.log(sizes[i + 1])
+                        if log_large != log_small:
+                            x_pos = i + (log_cache - log_small) / (log_large - log_small)
+                        else:
+                            x_pos = i
+                        break
+                else:
+                    continue  # Skip if cache_size is outside all tested sizes
+            
+            ax.axvline(x=x_pos, color='red', linestyle='--', alpha=0.5, linewidth=1)
+            # Position label at top of plot
+            y_max = max(max(aos_times), max(soa_times))
+            ax.text(x_pos, y_max * 0.95, label, rotation=0, va='bottom', ha='center',
+                   fontsize=11, fontweight='bold', color='black',
+                   bbox=dict(boxstyle='round,pad=0.3', facecolor='white', edgecolor='black', alpha=0.8))
+    
     # Add statistics text box
     stats_text = (
         f"Array of Structs (AoS):\n"
@@ -497,10 +536,16 @@ def plot_pointer_chasing(benchmarks, output_file=None):
     ax.set_xscale('log', base=2)
     
     # Add cache size annotations
+    min_size = min(sizes)
+    max_size = max(sizes)
     for cache_size, label in [(L1_CACHE_SIZE, 'L1'), (L2_CACHE_SIZE, 'L2'), (L3_CACHE_SIZE, 'L3')]:
-        if cache_size <= max(sizes):
+        # For log-scale plots, show cache lines if they're within the visible range
+        # Use a more lenient check for log scale: between min/10 and max*10 to account for log scale
+        if min_size / 10 <= cache_size <= max_size * 10:
             ax.axvline(x=cache_size, color='red', linestyle='--', alpha=0.5, linewidth=1)
-            ax.text(cache_size, ax.get_ylim()[1] * 0.9, label, rotation=90, va='top', fontsize=9)
+            ax.text(cache_size, ax.get_ylim()[1] * 0.9, label, rotation=0, va='bottom', ha='center',
+                   fontsize=11, fontweight='bold', color='black',
+                   bbox=dict(boxstyle='round,pad=0.3', facecolor='white', edgecolor='black', alpha=0.8))
     
     # Add statistics text box
     stats_text = (
