@@ -9,11 +9,32 @@
 #include <string.h>
 #include <time.h>
 #include <stdbool.h>
+#include <stdarg.h>
 
 #ifdef _WIN32
 // Windows
 #include <windows.h>
 #endif
+
+// Global file pointer for logging
+static FILE *output_fp = NULL;
+
+// Helper function to print to both stdout and file
+void print_output(const char *format, ...) {
+    va_list args;
+    
+    // Print to stdout
+    va_start(args, format);
+    vprintf(format, args);
+    va_end(args);
+    
+    // Print to file if open
+    if (output_fp != NULL) {
+        va_start(args, format);
+        vfprintf(output_fp, format, args);
+        va_end(args);
+    }
+}
 
 // Returns current time in nanoseconds
 double now_ns(){
@@ -79,7 +100,7 @@ void benchmark_sequential_random(size_t array_size, int iterations) {
     }
     
     if (output_format == OUTPUT_JSON) {
-        printf("  {\n    \"type\": \"sequential-vs-random\",\n    \"array_size\": %zu,\n    \"iterations\": %d,\n    \"results\": [\n", array_size, iterations);
+        print_output("  {\n    \"type\": \"sequential-vs-random\",\n    \"array_size\": %zu,\n    \"iterations\": %d,\n    \"results\": [\n", array_size, iterations);
     }
     
     // Sequential access
@@ -94,9 +115,9 @@ void benchmark_sequential_random(size_t array_size, int iterations) {
     double sequential_ns = (end - start) / (iterations * len);
     
     if (output_format == OUTPUT_CSV) {
-        printf("sequential-vs-random,sequential,%zu,%d,%f\n", array_size, iterations, sequential_ns);
+        print_output("sequential-vs-random,sequential,%zu,%d,%f\n", array_size, iterations, sequential_ns);
     } else {
-        printf("      {\"pattern\": \"sequential\", \"time_ns\": %f}", sequential_ns);
+        print_output("      {\"pattern\": \"sequential\", \"time_ns\": %f}", sequential_ns);
     }
     
     // Random access
@@ -111,9 +132,9 @@ void benchmark_sequential_random(size_t array_size, int iterations) {
     double random_ns = (end - start) / (iterations * len);
     
     if (output_format == OUTPUT_CSV) {
-        printf("sequential-vs-random,random,%zu,%d,%f\n", array_size, iterations, random_ns);
+        print_output("sequential-vs-random,random,%zu,%d,%f\n", array_size, iterations, random_ns);
     } else {
-        printf(",\n      {\"pattern\": \"random\", \"time_ns\": %f}\n    ]\n  }", random_ns);
+        print_output(",\n      {\"pattern\": \"random\", \"time_ns\": %f}\n    ]\n  }", random_ns);
     }
     
     free(arr);
@@ -164,9 +185,9 @@ void benchmark_stride(size_t array_size, int stride, int iterations) {
     double stride_ns = (end - start) / accesses;
     
     if (output_format == OUTPUT_CSV) {
-        printf("stride,%d,%zu,%d,%f\n", stride, array_size, iterations, stride_ns);
+        print_output("stride,%d,%zu,%d,%f\n", stride, array_size, iterations, stride_ns);
     } else {
-        printf("  {\n    \"type\": \"stride\",\n    \"stride\": %d,\n    \"array_size\": %zu,\n    \"iterations\": %d,\n    \"time_ns\": %f\n  }", stride, array_size, iterations, stride_ns);
+        print_output("  {\n    \"type\": \"stride\",\n    \"stride\": %d,\n    \"array_size\": %zu,\n    \"iterations\": %d,\n    \"time_ns\": %f\n  }", stride, array_size, iterations, stride_ns);
     }
     
     free(arr);
@@ -233,12 +254,12 @@ void benchmark_aos_soa(size_t count, int iterations) {
     free(z_arr);
     
     if (output_format == OUTPUT_CSV) {
-        printf("aos-soa,aos,%zu,%d,%f\n", count * sizeof(Point), iterations, aos_ns);
-        printf("aos-soa,soa,%zu,%d,%f\n", count * sizeof(Point), iterations, soa_ns);
+        print_output("aos-soa,aos,%zu,%d,%f\n", count * sizeof(Point), iterations, aos_ns);
+        print_output("aos-soa,soa,%zu,%d,%f\n", count * sizeof(Point), iterations, soa_ns);
     } else {
-        printf("  {\n    \"type\": \"aos-soa\",\n    \"count\": %zu,\n    \"iterations\": %d,\n    \"results\": [\n", count, iterations);
-        printf("      {\"layout\": \"aos\", \"time_ns\": %f},\n", aos_ns);
-        printf("      {\"layout\": \"soa\", \"time_ns\": %f}\n    ]\n  }", soa_ns);
+        print_output("  {\n    \"type\": \"aos-soa\",\n    \"count\": %zu,\n    \"iterations\": %d,\n    \"results\": [\n", count, iterations);
+        print_output("      {\"layout\": \"aos\", \"time_ns\": %f},\n", aos_ns);
+        print_output("      {\"layout\": \"soa\", \"time_ns\": %f}\n    ]\n  }", soa_ns);
     }
 }
 
@@ -307,9 +328,9 @@ void benchmark_pointer_chasing(size_t count, int iterations) {
     double chase_ns = (end - start) / chases;
     
     if (output_format == OUTPUT_CSV) {
-        printf("pointer-chasing,none,%zu,%d,%f\n", count * sizeof(Node), iterations, chase_ns);
+        print_output("pointer-chasing,none,%zu,%d,%f\n", count * sizeof(Node), iterations, chase_ns);
     } else {
-        printf("  {\n    \"type\": \"pointer-chasing\",\n    \"count\": %zu,\n    \"iterations\": %d,\n    \"time_ns\": %f\n  }", count, iterations, chase_ns);
+        print_output("  {\n    \"type\": \"pointer-chasing\",\n    \"count\": %zu,\n    \"iterations\": %d,\n    \"time_ns\": %f\n  }", count, iterations, chase_ns);
     }
     
     free(nodes);
@@ -327,23 +348,23 @@ void run_comprehensive_benchmarks(int iterations) {
     int num_strides = sizeof(strides) / sizeof(strides[0]);
     
     if (output_format == OUTPUT_CSV) {
-        printf("benchmark,parameter,size,iterations,time_ns\n");
+        print_output("benchmark,parameter,size,iterations,time_ns\n");
     } else {
-        printf("{\n  \"benchmarks\": [\n");
+        print_output("{\n  \"benchmarks\": [\n");
     }
     
     bool first = true;
     
     // Sequential vs Random with different sizes
     for (int i = 0; i < num_sizes; i++) {
-        if (!first && output_format == OUTPUT_JSON) printf(",\n");
+        if (!first && output_format == OUTPUT_JSON) print_output(",\n");
         benchmark_sequential_random(sizes[i], iterations);
         first = false;
     }
     
     // Stride with different stride values
     for (int i = 0; i < num_strides; i++) {
-        if (!first && output_format == OUTPUT_JSON) printf(",\n");
+        if (!first && output_format == OUTPUT_JSON) print_output(",\n");
         benchmark_stride(1048576, strides[i], iterations);
         first = false;
     }
@@ -352,7 +373,7 @@ void run_comprehensive_benchmarks(int iterations) {
     for (int i = 0; i < num_sizes; i++) {
         size_t count = sizes[i] / sizeof(Point);
         if (count > 0) {
-            if (!first && output_format == OUTPUT_JSON) printf(",\n");
+            if (!first && output_format == OUTPUT_JSON) print_output(",\n");
             benchmark_aos_soa(count, iterations);
             first = false;
         }
@@ -362,14 +383,14 @@ void run_comprehensive_benchmarks(int iterations) {
     for (int i = 0; i < num_sizes; i++) {
         size_t count = sizes[i] / sizeof(Node);
         if (count > 0) {
-            if (!first && output_format == OUTPUT_JSON) printf(",\n");
+            if (!first && output_format == OUTPUT_JSON) print_output(",\n");
             benchmark_pointer_chasing(count, iterations);
             first = false;
         }
     }
     
     if (output_format == OUTPUT_JSON) {
-        printf("\n  ]\n}\n");
+        print_output("\n  ]\n}\n");
     }
 }
 
@@ -443,23 +464,30 @@ int main(int argc, char *argv[]) {
             output_file = "results.csv";
         }
         
-        // Redirect stdout to file
+        // Open file for logging but don't redirect stdout
         if (output_file != NULL) {
-            FILE *out = freopen(output_file, "w", stdout);
-            if (out == NULL) {
+            output_fp = fopen(output_file, "w");
+            if (output_fp == NULL) {
                 fprintf(stderr, "Error: Cannot open output file '%s' for writing\n", output_file);
                 return 1;
             }
         }
         
         run_comprehensive_benchmarks(iterations);
+        
+        if (output_fp) {
+            fclose(output_fp);
+            output_fp = NULL;
+        }
+        
+        printf("\nDone.\n");
         return 0;
     }
     
-    // Redirect stdout to file if --output is specified (for non-comprehensive mode)
+    // Open output file if specified (for non-comprehensive mode)
     if (output_file != NULL) {
-        FILE *out = freopen(output_file, "w", stdout);
-        if (out == NULL) {
+        output_fp = fopen(output_file, "w");
+        if (output_fp == NULL) {
             fprintf(stderr, "Error: Cannot open output file '%s' for writing\n", output_file);
             return 1;
         }
@@ -493,23 +521,23 @@ int main(int argc, char *argv[]) {
     }
     
     if (output_format == OUTPUT_JSON) {
-        printf("{\n  \"benchmarks\": [\n");
+        print_output("{\n  \"benchmarks\": [\n");
     } else {
         // CSV header
-        printf("benchmark,parameter,size,iterations,time_ns\n");
+        print_output("benchmark,parameter,size,iterations,time_ns\n");
     }
     
     bool first = true;
     
     // Run benchmarks
     if (strcmp(benchmark, "sequential") == 0 || strcmp(benchmark, "all") == 0) {
-        if (!first && output_format == OUTPUT_JSON) printf(",\n");
+        if (!first && output_format == OUTPUT_JSON) print_output(",\n");
         benchmark_sequential_random(size, iterations);
         first = false;
     }
     
     if (strcmp(benchmark, "stride") == 0 || strcmp(benchmark, "all") == 0) {
-        if (!first && output_format == OUTPUT_JSON) printf(",\n");
+        if (!first && output_format == OUTPUT_JSON) print_output(",\n");
         benchmark_stride(size, stride, iterations);
         first = false;
     }
@@ -517,7 +545,7 @@ int main(int argc, char *argv[]) {
     if (strcmp(benchmark, "aos-soa") == 0 || strcmp(benchmark, "all") == 0) {
         size_t count = size / sizeof(Point);
         if (count > 0) {
-            if (!first && output_format == OUTPUT_JSON) printf(",\n");
+            if (!first && output_format == OUTPUT_JSON) print_output(",\n");
             benchmark_aos_soa(count, iterations);
             first = false;
         } else {
@@ -528,7 +556,7 @@ int main(int argc, char *argv[]) {
     if (strcmp(benchmark, "pointer-chasing") == 0 || strcmp(benchmark, "all") == 0) {
         size_t count = size / sizeof(Node);
         if (count > 0) {
-            if (!first && output_format == OUTPUT_JSON) printf(",\n");
+            if (!first && output_format == OUTPUT_JSON) print_output(",\n");
             benchmark_pointer_chasing(count, iterations);
             first = false;
         } else {
@@ -537,7 +565,14 @@ int main(int argc, char *argv[]) {
     }
     
     if (output_format == OUTPUT_JSON) {
-        printf("\n  ]\n}\n");
+        print_output("\n  ]\n}\n");
+    }
+    
+
+    print_output("\nDone.\n");
+    
+    if (output_fp) {
+        fclose(output_fp);
     }
     
     return 0;
