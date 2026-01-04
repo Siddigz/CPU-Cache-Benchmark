@@ -24,21 +24,21 @@ A comprehensive CPU cache performance benchmarking suite that measures cache beh
 
 The following plots were generated on **AMD Ryzen 7 6800HS with Radeon Graphics | Windows 11**:
 
+### Data Layout (AoS vs SoA)
+![AoS vs SoA](/Example%20results/plots_aos_soa.png)
+*Compares the performance impact of different data layouts for structured data.*
+
 ### Sequential vs Random Access
 ![Sequential vs Random](/Example%20results/plots_sequential.png)
 *Shows the massive performance gap between sequential access (cache-friendly) and random access (cache-thrashing).*
-
-### Pointer Chasing
-![Pointer Chasing](/Example%20results/plots_pointer_chasing.png)
-*Demonstrates the latency cost of pointer dereferences, with clear performance steps at L1, L2, and L3 cache boundaries.*
 
 ### Stride Access
 ![Stride Access](/Example%20results/plots_stride.png)
 *Illustrates how performance degrades as the stride increases and spatial locality is lost.*
 
-### Data Layout (AoS vs SoA)
-![AoS vs SoA](/Example%20results/plots_aos_soa.png)
-*Compares the performance impact of different data layouts for structured data.*
+### Pointer Chasing
+![Pointer Chasing](/Example%20results/plots_pointer_chasing.png)
+*Demonstrates the latency cost of pointer dereferences, with clear performance steps at L1, L2, and L3 cache boundaries.*
 
 ## Quick Start
 

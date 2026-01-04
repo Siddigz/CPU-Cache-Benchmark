@@ -442,8 +442,8 @@ def plot_aos_soa(benchmarks, output_file=None):
     width = 0.35
     
     fig, ax = plt.subplots(figsize=(10, 6))
-    bars1 = ax.bar(x - width/2, aos_times, width, label='Array of Structs', alpha=0.8, color='darkorange')
-    bars2 = ax.bar(x + width/2, soa_times, width, label='Struct of Arrays', alpha=0.8, color='forestgreen')
+    bars1 = ax.bar(x - width/2, aos_times, width, label='Array of Structs', alpha=0.9, color='#1f77b4')  # Steel Blue
+    bars2 = ax.bar(x + width/2, soa_times, width, label='Struct of Arrays', alpha=0.9, color='#ff7f0e')  # Safety Orange
     
     ax.set_xlabel('Data Size (bytes)', fontsize=12)
     ax.set_ylabel('Access Time (ns)', fontsize=12)
@@ -489,7 +489,7 @@ def plot_pointer_chasing(benchmarks, output_file=None):
     times = [d['time_ns'] for d in pc_data]
     
     fig, ax = plt.subplots(figsize=(10, 6))
-    ax.plot(sizes, times, 'o-', linewidth=2, markersize=8, color='orange')
+    ax.plot(sizes, times, 'o-', linewidth=2, markersize=8, color='#2ca02c')  # Cooked Asparagus Green
     
     ax.set_xlabel('Data Size (bytes)', fontsize=12)
     ax.set_ylabel('Access Time per Pointer Dereference (ns)', fontsize=12)
