@@ -232,8 +232,8 @@ def plot_aos_soa(benchmarks, output_file=None):
     width = 0.35
     
     fig, ax = plt.subplots(figsize=(10, 6))
-    bars1 = ax.bar(x - width/2, aos_times, width, label='Array of Structs', alpha=0.8)
-    bars2 = ax.bar(x + width/2, soa_times, width, label='Struct of Arrays', alpha=0.8)
+    bars1 = ax.bar(x - width/2, aos_times, width, label='Array of Structs', alpha=0.8, color='darkorange')
+    bars2 = ax.bar(x + width/2, soa_times, width, label='Struct of Arrays', alpha=0.8, color='forestgreen')
     
     ax.set_xlabel('Data Size (bytes)', fontsize=12)
     ax.set_ylabel('Access Time (ns)', fontsize=12)
