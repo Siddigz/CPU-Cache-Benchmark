@@ -22,7 +22,7 @@ A comprehensive CPU cache performance benchmarking suite that measures cache beh
 
 ## Example Results
 
-The following plots were generated on **AMD Ryzen 7 6800HS with Radeon Graphics | Windows 11**:
+The following plots were generated on **AMD Ryzen 7 6800HS with Radeon Graphics | Debian GNU/Linux 13 (trixie) x86_64**:
 
 ### Data Layout (AoS vs SoA)
 ![AoS vs SoA](/Example%20results/plots_aos_soa.png)

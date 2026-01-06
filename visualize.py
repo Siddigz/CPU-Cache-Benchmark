@@ -348,13 +348,17 @@ def plot_sequential_random(benchmarks, output_file=None):
     ax.grid(True, alpha=0.3)
     ax.set_xscale('log', base=2)
     
-    # Add cache size annotations
+    # Set x-axis limits to show all data points, extending slightly beyond max for better visibility
     min_size = min(sizes)
     max_size = max(sizes)
+    ax.set_xlim(left=min_size * 0.8, right=max_size * 1.2)
+    
+    # Add cache size annotations
+    # Only show cache lines if they're within the actual data range
     for cache_size, label in [(L1_CACHE_SIZE, 'L1'), (L2_CACHE_SIZE, 'L2'), (L3_CACHE_SIZE, 'L3')]:
-        # For log-scale plots, show cache lines if they're within the visible range
-        # Use a more lenient check for log scale: between min/10 and max*10 to account for log scale
-        if min_size / 10 <= cache_size <= max_size * 10:
+        # Show cache line only if it's within the data range (cache_size <= max_size)
+        # This ensures L3 doesn't show if data doesn't reach it
+        if cache_size <= max_size:
             ax.axvline(x=cache_size, color='red', linestyle='--', alpha=0.5, linewidth=1)
             ax.text(cache_size, ax.get_ylim()[1] * 0.9, label, rotation=0, va='bottom', ha='center',
                    fontsize=11, fontweight='bold', color='black',
@@ -535,13 +539,17 @@ def plot_pointer_chasing(benchmarks, output_file=None):
     ax.grid(True, alpha=0.3)
     ax.set_xscale('log', base=2)
     
-    # Add cache size annotations
+    # Set x-axis limits to show all data points, extending slightly beyond max for better visibility
     min_size = min(sizes)
     max_size = max(sizes)
+    ax.set_xlim(left=min_size * 0.8, right=max_size * 1.2)
+    
+    # Add cache size annotations
+    # Only show cache lines if they're within the actual data range
     for cache_size, label in [(L1_CACHE_SIZE, 'L1'), (L2_CACHE_SIZE, 'L2'), (L3_CACHE_SIZE, 'L3')]:
-        # For log-scale plots, show cache lines if they're within the visible range
-        # Use a more lenient check for log scale: between min/10 and max*10 to account for log scale
-        if min_size / 10 <= cache_size <= max_size * 10:
+        # Show cache line only if it's within the data range (cache_size <= max_size)
+        # This ensures L3 doesn't show if data doesn't reach it
+        if cache_size <= max_size:
             ax.axvline(x=cache_size, color='red', linestyle='--', alpha=0.5, linewidth=1)
             ax.text(cache_size, ax.get_ylim()[1] * 0.9, label, rotation=0, va='bottom', ha='center',
                    fontsize=11, fontweight='bold', color='black',
