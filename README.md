@@ -45,11 +45,11 @@ The following plots were generated on **AMD Ryzen 7 6800HS with Radeon Graphics 
 ### 1. Build
 ```bash
 # Windows (no make)
-gcc -O2 -Wall -std=c11 -o benchmark.exe benchmark.c
+gcc -O2 -fno-tree-vectorize -Wall -std=c11 -o benchmark.exe benchmark.c
 
 # Linux/macOS
 make
-# or: gcc -O2 -Wall -std=c11 -o benchmark benchmark.c -lrt
+# or: gcc -O2 -fno-tree-vectorize -Wall -std=c11 -o benchmark benchmark.c   (older Linux: add -lrt)
 ```
 
 ### 2. Run Benchmarks
@@ -94,6 +94,7 @@ Options:
   --size <bytes>        Array size in bytes (default: 1048576 = 1MB)
   --stride <n>          Stride value for stride benchmark (default: 1)
   --iterations <n>      Number of iterations (default: 1000000)
+                        With --comprehensive: passes over 1MB, scaled for other sizes (default: 1000)
   --format <csv|json>   Output format (default: csv)
   --output <file>       Write output to file (default: stdout)
   --comprehensive       Run comprehensive test suite with multiple sizes/strides
@@ -139,8 +140,8 @@ Options:
 ## Technical Details
 
 - **Timing:** Uses high-resolution platform APIs (`QueryPerformanceCounter` on Windows, `clock_gettime` on POSIX).
-- **Compilation:** `-O2` optimization level ensures realistic code generation while preventing the compiler from optimizing away the memory accesses entirely (variables are marked `volatile` where necessary).
-- **Hardware Detection:** Python script uses `platform`, `subprocess` (PowerShell on Windows, `sysctl` on macOS, `/sys` on Linux) to detect exact hardware specifications.
+- **Compilation:** `-O2` optimization level ensures realistic code generation while preventing the compiler from optimizing away the memory accesses entirely (a compiler barrier consumes each round's result). Auto-vectorization is turned off so the results compare cache behaviour, not SIMD.
+- **Hardware Detection:** Python script uses `platform`, `subprocess` (PowerShell on Windows, `sysctl` on macOS, `/sys` on Linux) to detect exact hardware specifications. On Apple Silicon it uses the fastest core type's caches and shows no L3, because macOS does not report one.
 
 ## License
 

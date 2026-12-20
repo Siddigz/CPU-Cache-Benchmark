@@ -6,15 +6,18 @@ ifeq ($(OS),Windows_NT)
     LDFLAGS = -static
     RM = del /Q
 else
-    # Ensures older linux/mac support
-    LDFLAGS = -lrt
+    # Older Linux needs librt for clock_gettime; macOS has no librt
+    ifeq ($(shell uname -s),Linux)
+        LDFLAGS = -lrt
+    endif
     RM = rm -f
 endif
 
 all: $(TARGET)
 
+# Vectorization is off so the results compare cache behaviour, not SIMD
 $(TARGET): benchmark.c
-	gcc -O2 -Wall -Wextra -std=c11 -o $(TARGET) benchmark.c $(LDFLAGS)
+	gcc -O2 -fno-tree-vectorize -Wall -Wextra -std=c11 -o $(TARGET) benchmark.c $(LDFLAGS)
 
 clean:
 	-$(RM) $(TARGET) *.o *.png *.csv

@@ -2,6 +2,10 @@
 // Linux
 #define _POSIX_C_SOURCE 200809L 
 #endif
+#ifdef __APPLE__
+// Exposes the QoS API, which _POSIX_C_SOURCE hides
+#define _DARWIN_C_SOURCE
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,11 +14,31 @@
 #include <time.h>
 #include <stdbool.h>
 #include <stdarg.h>
+#include <limits.h>
 
 #ifdef _WIN32
 // Windows
 #include <windows.h>
 #endif
+
+#ifdef __APPLE__
+#include <pthread.h>
+#include <pthread/qos.h>
+#endif
+
+// Uses a round's sum and forces the next round to reload the data. This keeps the
+// loops from being optimized away without a volatile sum, whose store/reload on
+// every access would hide the cache latency being measured.
+#define CONSUME(value) __asm__ volatile("" : : "r"(value) : "memory")
+
+// xorshift64: rand() only returns 15 bits on Windows, too few to shuffle large arrays
+static uint64_t rng_state = 88172645463325252ULL;
+static size_t random_below(size_t bound) {
+    rng_state ^= rng_state << 13;
+    rng_state ^= rng_state >> 7;
+    rng_state ^= rng_state << 17;
+    return (size_t)(rng_state % bound);
+}
 
 // Global file pointer for logging
 static FILE *output_fp = NULL;
@@ -91,9 +115,8 @@ void benchmark_sequential_random(size_t array_size, int iterations) {
         random_indices[i] = i;
     }
     // Fisher-Yates shuffle
-    srand(time(NULL));
     for (size_t i = len - 1; i > 0; i--) {
-        size_t j = rand() % (i + 1);
+        size_t j = random_below(i + 1);
         size_t temp = random_indices[i];
         random_indices[i] = random_indices[j];
         random_indices[j] = temp;
@@ -104,12 +127,13 @@ void benchmark_sequential_random(size_t array_size, int iterations) {
     }
     
     // Sequential access
-    volatile int sum = 0;
     double start = now_ns();
     for (int r = 0; r < iterations; r++) {
+        unsigned sum = 0;
         for (size_t i = 0; i < len; i++) {
             sum += arr[i];
         }
+        CONSUME(sum);
     }
     double end = now_ns();
     double sequential_ns = (end - start) / (iterations * len);
@@ -121,12 +145,13 @@ void benchmark_sequential_random(size_t array_size, int iterations) {
     }
     
     // Random access
-    sum = 0;
     start = now_ns();
     for (int r = 0; r < iterations; r++) {
+        unsigned sum = 0;
         for (size_t i = 0; i < len; i++) {
             sum += arr[random_indices[i]];
         }
+        CONSUME(sum);
     }
     end = now_ns();
     double random_ns = (end - start) / (iterations * len);
@@ -170,15 +195,16 @@ void benchmark_stride(size_t array_size, int stride, int iterations) {
         arr[i] = (int)i;
     }
     
-    volatile int sum = 0;
     double start = now_ns();
     
     size_t accesses = 0;
     for (int r = 0; r < iterations; r++) {
+        unsigned sum = 0;
         for (size_t i = 0; i < len; i += stride) {
             sum += arr[i];
             accesses++;
         }
+        CONSUME(sum);
     }
     
     double end = now_ns();
@@ -216,12 +242,13 @@ void benchmark_aos_soa(size_t count, int iterations) {
         aos[i].z = (int)i * 3;
     }
     
-    volatile int sum = 0;
     double start = now_ns();
     for (int r = 0; r < iterations; r++) {
+        unsigned sum = 0;
         for (size_t i = 0; i < count; i++) {
             sum += aos[i].x;
         }
+        CONSUME(sum);
     }
     double end = now_ns();
     double aos_ns = (end - start) / (iterations * count);
@@ -239,12 +266,13 @@ void benchmark_aos_soa(size_t count, int iterations) {
         z_arr[i] = (int)i * 3;
     }
     
-    sum = 0;
     start = now_ns();
     for (int r = 0; r < iterations; r++) {
+        unsigned sum = 0;
         for (size_t i = 0; i < count; i++) {
             sum += x_arr[i];
         }
+        CONSUME(sum);
     }
     end = now_ns();
     double soa_ns = (end - start) / (iterations * count);
@@ -293,9 +321,8 @@ void benchmark_pointer_chasing(size_t count, int iterations) {
         indices[i] = i;
     }
     
-    srand(time(NULL));
     for (size_t i = count - 1; i > 0; i--) {
-        size_t j = rand() % (i + 1);
+        size_t j = random_below(i + 1);
         size_t temp = indices[i];
         indices[i] = indices[j];
         indices[j] = temp;
@@ -309,11 +336,11 @@ void benchmark_pointer_chasing(size_t count, int iterations) {
     
     Node *head = &nodes[indices[0]];
     
-    volatile int sum = 0;
     double start = now_ns();
     
     size_t chases = 0;
     for (int r = 0; r < iterations; r++) {
+        unsigned sum = 0;
         Node *current = head;
         size_t steps = 0;
         while (current != NULL && steps < count) {
@@ -322,6 +349,7 @@ void benchmark_pointer_chasing(size_t count, int iterations) {
             steps++;
             chases++;
         }
+        CONSUME(sum);
     }
     
     double end = now_ns();
@@ -337,12 +365,23 @@ void benchmark_pointer_chasing(size_t count, int iterations) {
     free(indices);
 }
 
+// Rounds for an array size so every size touches the same number of bytes:
+// small arrays run long enough to time, large ones don't take minutes
+static int rounds_for(size_t size, int iterations) {
+    uint64_t rounds = (uint64_t)iterations * 1048576 / size;
+    if (rounds < 1) return 1;
+    return rounds > INT_MAX ? INT_MAX : (int)rounds;
+}
+
 // Run comprehensive benchmark suite with multiple parameter values
 void run_comprehensive_benchmarks(int iterations) {
-    // Test sizes: 1KB, 4KB, 16KB, 64KB, 256KB, 1MB, 4MB
-    size_t sizes[] = {1024, 4096, 16384, 65536, 262144, 1048576, 4194304};
+    // Test sizes: 1KB to 128MB, to get past the last cache level (20MB L2 on an Apple M6)
+    size_t sizes[] = {1024, 4096, 16384, 65536, 262144, 1048576, 4194304,
+                      8388608, 16777216, 33554432, 67108864, 134217728};
     int num_sizes = sizeof(sizes) / sizeof(sizes[0]);
     
+    // Strides run over an array larger than the caches
+    size_t stride_size = 67108864;
     // Test strides: 1, 2, 4, 8, 16, 32, 64, 128, 256
     int strides[] = {1, 2, 4, 8, 16, 32, 64, 128, 256};
     int num_strides = sizeof(strides) / sizeof(strides[0]);
@@ -358,14 +397,14 @@ void run_comprehensive_benchmarks(int iterations) {
     // Sequential vs Random with different sizes
     for (int i = 0; i < num_sizes; i++) {
         if (!first && output_format == OUTPUT_JSON) print_output(",\n");
-        benchmark_sequential_random(sizes[i], iterations);
+        benchmark_sequential_random(sizes[i], rounds_for(sizes[i], iterations));
         first = false;
     }
     
     // Stride with different stride values
     for (int i = 0; i < num_strides; i++) {
         if (!first && output_format == OUTPUT_JSON) print_output(",\n");
-        benchmark_stride(1048576, strides[i], iterations);
+        benchmark_stride(stride_size, strides[i], rounds_for(stride_size, iterations));
         first = false;
     }
     
@@ -374,7 +413,7 @@ void run_comprehensive_benchmarks(int iterations) {
         size_t count = sizes[i] / sizeof(Point);
         if (count > 0) {
             if (!first && output_format == OUTPUT_JSON) print_output(",\n");
-            benchmark_aos_soa(count, iterations);
+            benchmark_aos_soa(count, rounds_for(sizes[i], iterations));
             first = false;
         }
     }
@@ -384,7 +423,7 @@ void run_comprehensive_benchmarks(int iterations) {
         size_t count = sizes[i] / sizeof(Node);
         if (count > 0) {
             if (!first && output_format == OUTPUT_JSON) print_output(",\n");
-            benchmark_pointer_chasing(count, iterations);
+            benchmark_pointer_chasing(count, rounds_for(sizes[i], iterations));
             first = false;
         }
     }
@@ -402,6 +441,7 @@ void print_usage(const char* prog_name) {
     printf("  --size <bytes>        Array size in bytes (default: 1048576 = 1MB)\n");
     printf("  --stride <n>          Stride value for stride benchmark (default: 1)\n");
     printf("  --iterations <n>      Number of iterations (default: 1000000)\n");
+    printf("                        With --comprehensive: passes over 1MB, scaled for other sizes (default: 1000)\n");
     printf("  --format <csv|json>   Output format (default: csv)\n");
     printf("  --output <file>       Write output to file (default: stdout)\n");
     printf("  --comprehensive       Run comprehensive test suite with multiple sizes/strides\n");
@@ -415,6 +455,11 @@ int main(int argc, char *argv[]) {
     int iterations = default_iterations;
     bool comprehensive = false;
     bool iterations_set = false;
+
+#ifdef __APPLE__
+    // Ask for the fastest cores; macOS has no way to pin a thread to one
+    pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+#endif
     const char* output_file = NULL;
     
     // Parse arguments

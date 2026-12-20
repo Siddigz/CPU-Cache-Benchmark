@@ -19,6 +19,7 @@ def get_cache_sizes():
     """
     Attempt to detect CPU cache sizes (L1, L2, L3) in bytes.
     Returns tuple (l1, l2, l3). Uses defaults if detection fails.
+    l3 is None when macOS reports no L3.
     """
     # Defaults
     l1 = 32 * 1024
@@ -72,17 +73,24 @@ def get_cache_sizes():
                 if detected_l3: l3 = detected_l3
                 
         elif system == 'Darwin': # macOS
-            try:
-                # Use sysctl
-                def get_sysctl(name):
-                    cmd = ['sysctl', '-n', name]
-                    return int(subprocess.check_output(cmd).decode().strip())
-                
-                l1 = get_sysctl('hw.l1dcachesize')
-                l2 = get_sysctl('hw.l2cachesize')
-                l3 = get_sysctl('hw.l3cachesize')
-            except (subprocess.CalledProcessError, ValueError, FileNotFoundError):
-                pass
+            def get_sysctl(*names):
+                """First positive value among names, or None."""
+                for name in names:
+                    try:
+                        out = subprocess.check_output(['sysctl', '-n', name], stderr=subprocess.DEVNULL)
+                        value = int(out.decode().strip())
+                    except (subprocess.CalledProcessError, ValueError, FileNotFoundError):
+                        continue
+                    if value > 0:
+                        return value
+                return None
+            
+            # On Apple Silicon the plain hw.* sizes describe the efficiency cores;
+            # perflevel0 is the fastest core type, which the benchmark asks for.
+            l1 = get_sysctl('hw.perflevel0.l1dcachesize', 'hw.l1dcachesize') or l1
+            l2 = get_sysctl('hw.perflevel0.l2cachesize', 'hw.l2cachesize') or l2
+            # Apple Silicon reports no L3, so leave it out instead of guessing
+            l3 = get_sysctl('hw.perflevel0.l3cachesize', 'hw.l3cachesize')
                 
         elif system == 'Windows':
             # Try using PowerShell to get Cache Memory info
@@ -203,12 +211,14 @@ def get_os_name():
 
 # Get cache sizes and CPU/OS info
 L1_CACHE_SIZE, L2_CACHE_SIZE, L3_CACHE_SIZE = get_cache_sizes()
+CACHE_LEVELS = [(size, label) for size, label in
+                [(L1_CACHE_SIZE, 'L1'), (L2_CACHE_SIZE, 'L2'), (L3_CACHE_SIZE, 'L3')] if size]
 CPU_NAME = get_cpu_name()
 OS_NAME = get_os_name()
 SYSTEM_INFO = f"{CPU_NAME} | {OS_NAME}"
 
 print(f"Detected System: {SYSTEM_INFO}")
-print(f"Using cache sizes: L1={L1_CACHE_SIZE//1024}KB, L2={L2_CACHE_SIZE//1024}KB, L3={L3_CACHE_SIZE//1024//1024}MB")
+print("Using cache sizes: " + ", ".join(f"{label}={size//1024}KB" for size, label in CACHE_LEVELS))
 
 
 def load_data(filename):
@@ -355,7 +365,7 @@ def plot_sequential_random(benchmarks, output_file=None):
     
     # Add cache size annotations
     # Only show cache lines if they're within the actual data range
-    for cache_size, label in [(L1_CACHE_SIZE, 'L1'), (L2_CACHE_SIZE, 'L2'), (L3_CACHE_SIZE, 'L3')]:
+    for cache_size, label in CACHE_LEVELS:
         # Show cache line only if it's within the data range (cache_size <= max_size)
         # This ensures L3 doesn't show if data doesn't reach it
         if cache_size <= max_size:
@@ -465,7 +475,7 @@ def plot_aos_soa(benchmarks, output_file=None):
     # Add cache size annotations
     min_size = min(sizes)
     max_size = max(sizes)
-    for cache_size, label in [(L1_CACHE_SIZE, 'L1'), (L2_CACHE_SIZE, 'L2'), (L3_CACHE_SIZE, 'L3')]:
+    for cache_size, label in CACHE_LEVELS:
         if min_size <= cache_size <= max_size:
             # Find the x position by interpolating between bar positions
             # Check if cache_size exactly matches a tested size
@@ -546,7 +556,7 @@ def plot_pointer_chasing(benchmarks, output_file=None):
     
     # Add cache size annotations
     # Only show cache lines if they're within the actual data range
-    for cache_size, label in [(L1_CACHE_SIZE, 'L1'), (L2_CACHE_SIZE, 'L2'), (L3_CACHE_SIZE, 'L3')]:
+    for cache_size, label in CACHE_LEVELS:
         # Show cache line only if it's within the data range (cache_size <= max_size)
         # This ensures L3 doesn't show if data doesn't reach it
         if cache_size <= max_size:
