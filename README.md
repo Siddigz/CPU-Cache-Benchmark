@@ -22,23 +22,132 @@ A comprehensive CPU cache performance benchmarking suite that measures cache beh
 
 ## Example Results
 
-The following plots were generated on **AMD Ryzen 7 6800HS with Radeon Graphics | Debian GNU/Linux 13 (trixie) x86_64**:
+The same suite (`./benchmark --comprehensive`) on two laptops, both plugged in. Every result is time per access, so lower is better. Dashed lines on the pointer chasing and random access charts mark where each cache level ends.
 
-### Data Layout (AoS vs SoA)
-![AoS vs SoA](/Example%20results/plots_aos_soa.png)
-*Compares the performance impact of different data layouts for structured data.*
+| | Apple M6 | AMD Ryzen 7 6800HS |
+|---|---|---|
+| OS | macOS 27.3 | Windows 11 |
+| Compiler | Apple clang | MSVC |
+| L1 data cache | 128 KB (fastest cores) | 32 KB per core |
+| L2 | 20 MB, shared by the core cluster | 512 KB per core |
+| L3 | none reported by macOS | 16 MB |
+| Runs | median of 5 | 1 |
 
-### Sequential vs Random Access
-![Sequential vs Random](/Example%20results/plots_sequential.png)
-*Shows the massive performance gap between sequential access (cache-friendly) and random access (cache-thrashing).*
-
-### Stride Access
-![Stride Access](/Example%20results/plots_stride.png)
-*Illustrates how performance degrades as the stride increases and spatial locality is lost.*
+Small differences, especially below 1 ns, may come from the compilers or run-to-run noise. Battery power saving matters too: in Low Power Mode, the M6 took about twice as long in most tests.
 
 ### Pointer Chasing
-![Pointer Chasing](/Example%20results/plots_pointer_chasing.png)
-*Demonstrates the latency cost of pointer dereferences, with clear performance steps at L1, L2, and L3 cache boundaries.*
+![Pointer Chasing: Apple M6 and Ryzen 7 6800HS](/Example%20results/compare_pointer_chasing.png)
+
+Latency steps up as the data outgrows each cache. The gap is widest at 64 KB and 1 MB, sizes that still fit in the M6's L1 or L2 but have outgrown the same level on the Ryzen. It is smallest in main memory.
+
+<details>
+<summary>All values (ns per access)</summary>
+
+| Size | M6 | Ryzen |
+|---|---:|---:|
+| 1 KB | 0.45 | 1.32 |
+| 4 KB | 0.76 | 1.23 |
+| 16 KB | 0.76 | 1.22 |
+| 64 KB | 0.78 | 2.56 |
+| 256 KB | 2.28 | 3.49 |
+| 1 MB | 3.08 | 10.0 |
+| 4 MB | 6.48 | 15.2 |
+| 8 MB | 9.39 | 21.1 |
+| 16 MB | 21.3 | 50.6 |
+| 32 MB | 58.9 | 86.9 |
+| 64 MB | 83.8 | 106.1 |
+| 128 MB | 91.5 | 114.3 |
+
+</details>
+
+### Sequential vs Random Access
+![Sequential vs Random Access: Apple M6 and Ryzen 7 6800HS](/Example%20results/compare_sequential.png)
+
+Sequential access stays nearly flat at every size because the hardware prefetcher keeps up. At 128 MB, random access is about 13 times slower than sequential on the M6 and 21 times slower on the Ryzen.
+
+<details>
+<summary>All values (ns per access)</summary>
+
+| Size | M6 sequential | Ryzen sequential | M6 random | Ryzen random |
+|---|---:|---:|---:|---:|
+| 1 KB | 0.26 | 0.21 | 0.24 | 0.39 |
+| 4 KB | 0.24 | 0.18 | 0.24 | 0.33 |
+| 16 KB | 0.23 | 0.16 | 0.24 | 0.58 |
+| 64 KB | 0.22 | 0.28 | 0.25 | 0.60 |
+| 256 KB | 0.22 | 0.17 | 0.43 | 0.65 |
+| 1 MB | 0.23 | 0.19 | 0.48 | 0.87 |
+| 4 MB | 0.23 | 0.23 | 0.60 | 1.26 |
+| 8 MB | 0.23 | 0.20 | 0.66 | 2.61 |
+| 16 MB | 0.24 | 0.25 | 0.77 | 2.74 |
+| 32 MB | 0.24 | 0.29 | 1.98 | 4.66 |
+| 64 MB | 0.23 | 0.26 | 2.54 | 5.10 |
+| 128 MB | 0.23 | 0.27 | 3.10 | 5.62 |
+
+</details>
+
+### Stride Access
+![Stride Access: Apple M6 and Ryzen 7 6800HS](/Example%20results/compare_stride.png)
+
+Larger strides use less of each cache line. On the M6 the time jumps at a stride of 32 ints, which is 128 bytes, its cache line size.
+
+<details>
+<summary>All values (ns per access)</summary>
+
+| Stride | M6 | Ryzen |
+|---|---:|---:|
+| 1 | 0.26 | 0.35 |
+| 2 | 0.26 | 0.46 |
+| 4 | 0.27 | 0.84 |
+| 8 | 0.42 | 1.40 |
+| 16 | 0.77 | 2.22 |
+| 32 | 3.41 | 3.64 |
+| 64 | 3.57 | 4.02 |
+| 128 | 3.05 | 4.48 |
+| 256 | 2.31 | 4.33 |
+
+</details>
+
+### Data Layout (AoS vs SoA)
+![Data Layout (AoS vs SoA): Apple M6 and Ryzen 7 6800HS](/Example%20results/compare_aos_soa.png)
+
+Reading one field from an array of structs wastes most of each cache line. From 16 MB up, that makes AoS about twice as slow as SoA on the Ryzen, while the M6 shows little difference.
+
+<details>
+<summary>All values (ns per access)</summary>
+
+| Size | M6 AoS | Ryzen AoS | M6 SoA | Ryzen SoA |
+|---|---:|---:|---:|---:|
+| 1 KB | 0.23 | 0.24 | 0.23 | 0.18 |
+| 4 KB | 0.25 | 0.23 | 0.25 | 0.17 |
+| 16 KB | 0.23 | 0.21 | 0.24 | 0.16 |
+| 64 KB | 0.24 | 0.24 | 0.23 | 0.15 |
+| 256 KB | 0.23 | 0.24 | 0.23 | 0.16 |
+| 1 MB | 0.25 | 0.25 | 0.23 | 0.15 |
+| 4 MB | 0.24 | 0.25 | 0.23 | 0.18 |
+| 8 MB | 0.25 | 0.26 | 0.23 | 0.18 |
+| 16 MB | 0.24 | 0.40 | 0.24 | 0.18 |
+| 32 MB | 0.25 | 0.53 | 0.24 | 0.21 |
+| 64 MB | 0.26 | 0.55 | 0.23 | 0.27 |
+| 128 MB | 0.25 | 0.55 | 0.24 | 0.25 |
+
+</details>
+
+### Earlier Results on Debian
+
+The same Ryzen 7 6800HS laptop running **Debian GNU/Linux 13 (trixie)**. These come from an earlier version of the benchmark that kept a `volatile` running sum, stopped at 4 MB and ran the stride test on a 1 MB array instead of 64 MB. Compare them with the results above only loosely, and not at all for stride.
+
+<details>
+<summary>Debian plots</summary>
+
+![Pointer chasing on Debian](/Example%20results/plots_pointer_chasing.png)
+
+![Sequential vs random access on Debian](/Example%20results/plots_sequential.png)
+
+![Stride access on Debian](/Example%20results/plots_stride.png)
+
+![AoS vs SoA on Debian](/Example%20results/plots_aos_soa.png)
+
+</details>
 
 ## Quick Start
 

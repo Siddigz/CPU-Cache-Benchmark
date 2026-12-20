@@ -340,7 +340,7 @@ def plot_sequential_random(benchmarks, output_file=None):
     ax.plot(sizes, rand_times, 's-', label='Random', linewidth=2, markersize=6)
     
     ax.set_xlabel('Array Size (bytes)', fontsize=12)
-    ax.set_ylabel('Access Time (ns)', fontsize=12)
+    ax.set_ylabel('Access Time (ns), lower is better', fontsize=12)
     ax.set_title(f'Sequential vs Random Access Performance\n{SYSTEM_INFO}', fontsize=14, fontweight='bold')
     ax.legend(fontsize=11)
     ax.grid(True, alpha=0.3)
@@ -406,7 +406,7 @@ def plot_stride(benchmarks, output_file=None):
     ax.plot(strides, avg_times, 'o-', linewidth=2, markersize=8, color='purple')
     
     ax.set_xlabel('Stride', fontsize=12)
-    ax.set_ylabel('Access Time (ns)', fontsize=12)
+    ax.set_ylabel('Access Time (ns), lower is better', fontsize=12)
     ax.set_title(f'Stride Access Performance\n{SYSTEM_INFO}', fontsize=14, fontweight='bold')
     ax.grid(True, alpha=0.3)
     ax.set_xscale('log', base=2)
@@ -453,7 +453,7 @@ def plot_aos_soa(benchmarks, output_file=None):
     bars2 = ax.bar(x + width/2, soa_times, width, label='Struct of Arrays', alpha=0.9, color='#ff7f0e')  # Safety Orange
     
     ax.set_xlabel('Data Size (bytes)', fontsize=12)
-    ax.set_ylabel('Access Time (ns)', fontsize=12)
+    ax.set_ylabel('Access Time (ns), lower is better', fontsize=12)
     ax.set_title(f'Array of Structs vs Struct of Arrays Performance\n{SYSTEM_INFO}', fontsize=14, fontweight='bold')
     ax.set_xticks(x)
     ax.set_xticklabels([f'{s//1024}KB' if s < 1024*1024 else f'{s//(1024*1024)}MB' for s in sizes], rotation=45, ha='right')
@@ -532,7 +532,7 @@ def plot_pointer_chasing(benchmarks, output_file=None):
     ax.plot(sizes, times, 'o-', linewidth=2, markersize=8, color='#2ca02c')  # Cooked Asparagus Green
     
     ax.set_xlabel('Data Size (bytes)', fontsize=12)
-    ax.set_ylabel('Access Time per Pointer Dereference (ns)', fontsize=12)
+    ax.set_ylabel('Access Time per Pointer Dereference (ns), lower is better', fontsize=12)
     ax.set_title(f'Pointer Chasing Performance\n{SYSTEM_INFO}', fontsize=14, fontweight='bold')
     ax.grid(True, alpha=0.3)
     ax.set_xscale('log', base=2)
