@@ -13,7 +13,6 @@ import numpy as np
 from pathlib import Path
 import subprocess
 import platform
-import re
 
 def get_cache_sizes():
     """
@@ -93,54 +92,43 @@ def get_cache_sizes():
             l3 = get_sysctl('hw.perflevel0.l3cachesize', 'hw.l3cachesize')
                 
         elif system == 'Windows':
-            # Try using PowerShell to get Cache Memory info
-            cmd = ["powershell", "-Command", "Get-CimInstance -ClassName Win32_CacheMemory | Select-Object -Property Level, MaxCacheSize"]
-            proc = subprocess.run(cmd, capture_output=True, text=True)
-            
-            if proc.returncode == 0:
-                detected_l1 = None
-                detected_l2 = None
-                detected_l3 = None
-                
-                # Also get core count to handle aggregated sizes if necessary
-                core_cmd = ["powershell", "-Command", "Get-CimInstance -ClassName Win32_Processor | Select-Object -Property NumberOfCores"]
-                core_proc = subprocess.run(core_cmd, capture_output=True, text=True)
-                num_cores = 1
-                if core_proc.returncode == 0:
-                    match = re.search(r'\d+', core_proc.stdout)
-                    if match:
-                        num_cores = int(match.group())
-                
-                lines = proc.stdout.strip().split('\n')
-                for line in lines:
-                    parts = line.strip().split()
-                    if len(parts) >= 2 and parts[0].isdigit() and parts[-1].isdigit():
-                        level = int(parts[0])
-                        size_kb = int(parts[-1])
-                        size_bytes = size_kb * 1024
-                        
-                        # Win32_CacheMemory Levels: 3=L1, 4=L2, 5=L3 (usually)
-                        # Heuristic: If size is very large relative to typical per-core sizes, 
-                        # it might be an aggregated total.
-                        
-                        if level == 3: # L1
-                            # L1 is typically 32-64KB. If > 256KB and we have multiple cores, it's likely total.
-                            if size_bytes > 256 * 1024 and num_cores > 1:
-                                size_bytes //= num_cores
-                            detected_l1 = size_bytes
-                        elif level == 4: # L2
-                            # L2 is typically 256KB-1MB. If > 4MB and multiple cores, check carefully.
-                            # But some CPUs have large shared L2. Assuming per-core for L2 is safer if large.
-                            if size_bytes > 4 * 1024 * 1024 and num_cores > 1:
-                                size_bytes //= num_cores
-                            detected_l2 = size_bytes
-                        elif level == 5: # L3
-                            # L3 is usually shared, so take full size.
-                            detected_l3 = size_bytes
+            # WMI (Win32_CacheMemory) reports each level summed over all cores, with L1
+            # instruction and data added together. GetLogicalProcessorInformation lists
+            # every cache separately, so read the ones serving CPU 0, as on Linux.
+            import ctypes
+            from ctypes import wintypes
 
-                if detected_l1: l1 = detected_l1
-                if detected_l2: l2 = detected_l2
-                if detected_l3: l3 = detected_l3
+            class CACHE_DESCRIPTOR(ctypes.Structure):
+                _fields_ = [('Level', ctypes.c_ubyte), ('Associativity', ctypes.c_ubyte),
+                            ('LineSize', wintypes.WORD), ('Size', wintypes.DWORD),
+                            ('Type', ctypes.c_int)]
+
+            class _INFO_UNION(ctypes.Union):
+                _fields_ = [('Cache', CACHE_DESCRIPTOR), ('Reserved', ctypes.c_ulonglong * 2)]
+
+            class SYSTEM_LOGICAL_PROCESSOR_INFORMATION(ctypes.Structure):
+                _fields_ = [('ProcessorMask', ctypes.c_size_t), ('Relationship', ctypes.c_int),
+                            ('Info', _INFO_UNION)]
+
+            RELATION_CACHE = 2
+            CACHE_UNIFIED, CACHE_DATA = 0, 2
+
+            get_info = ctypes.windll.kernel32.GetLogicalProcessorInformation
+            length = wintypes.DWORD(0)
+            get_info(None, ctypes.byref(length))  # Fails, but reports the buffer size needed
+            count = length.value // ctypes.sizeof(SYSTEM_LOGICAL_PROCESSOR_INFORMATION)
+            buffer = (SYSTEM_LOGICAL_PROCESSOR_INFORMATION * count)()
+            if count and get_info(buffer, ctypes.byref(length)):
+                detected = {}
+                for entry in buffer:
+                    cache = entry.Info.Cache
+                    if (entry.Relationship == RELATION_CACHE and entry.ProcessorMask & 1
+                            and cache.Type in (CACHE_UNIFIED, CACHE_DATA)):
+                        detected[cache.Level] = cache.Size
+
+                l1 = detected.get(1, l1)
+                l2 = detected.get(2, l2)
+                l3 = detected.get(3, l3)
 
     except Exception as e:
         print(f"Warning: Could not detect cache sizes ({e}), using defaults.")
