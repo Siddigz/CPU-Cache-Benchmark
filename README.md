@@ -44,8 +44,11 @@ The following plots were generated on **AMD Ryzen 7 6800HS with Radeon Graphics 
 
 ### 1. Build
 ```bash
-# Windows (no make)
+# Windows with gcc (no make)
 gcc -O2 -fno-tree-vectorize -Wall -std=c11 -o benchmark.exe benchmark.c
+
+# Windows with Visual Studio, from the "x64 Native Tools Command Prompt"
+cl /O2 /W3 /std:c11 /D_CRT_SECURE_NO_WARNINGS benchmark.c
 
 # Linux/macOS
 make

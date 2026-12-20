@@ -29,7 +29,16 @@
 // Uses a round's sum and forces the next round to reload the data. This keeps the
 // loops from being optimized away without a volatile sum, whose store/reload on
 // every access would hide the cache latency being measured.
+#if defined(_MSC_VER) && !defined(__clang__)
+// MSVC has no inline asm on x64 and no flag to turn vectorization off
+#include <intrin.h>
+static volatile unsigned consume_sink;
+#define CONSUME(value) do { consume_sink = (value); _ReadWriteBarrier(); } while (0)
+#define NO_VECTOR __pragma(loop(no_vector))
+#else
 #define CONSUME(value) __asm__ volatile("" : : "r"(value) : "memory")
+#define NO_VECTOR  // gcc and clang use -fno-tree-vectorize (see Makefile)
+#endif
 
 // xorshift64: rand() only returns 15 bits on Windows, too few to shuffle large arrays
 static uint64_t rng_state = 88172645463325252ULL;
@@ -130,6 +139,7 @@ void benchmark_sequential_random(size_t array_size, int iterations) {
     double start = now_ns();
     for (int r = 0; r < iterations; r++) {
         unsigned sum = 0;
+        NO_VECTOR
         for (size_t i = 0; i < len; i++) {
             sum += arr[i];
         }
@@ -148,6 +158,7 @@ void benchmark_sequential_random(size_t array_size, int iterations) {
     start = now_ns();
     for (int r = 0; r < iterations; r++) {
         unsigned sum = 0;
+        NO_VECTOR
         for (size_t i = 0; i < len; i++) {
             sum += arr[random_indices[i]];
         }
@@ -200,6 +211,7 @@ void benchmark_stride(size_t array_size, int stride, int iterations) {
     size_t accesses = 0;
     for (int r = 0; r < iterations; r++) {
         unsigned sum = 0;
+        NO_VECTOR
         for (size_t i = 0; i < len; i += stride) {
             sum += arr[i];
             accesses++;
@@ -245,6 +257,7 @@ void benchmark_aos_soa(size_t count, int iterations) {
     double start = now_ns();
     for (int r = 0; r < iterations; r++) {
         unsigned sum = 0;
+        NO_VECTOR
         for (size_t i = 0; i < count; i++) {
             sum += aos[i].x;
         }
@@ -269,6 +282,7 @@ void benchmark_aos_soa(size_t count, int iterations) {
     start = now_ns();
     for (int r = 0; r < iterations; r++) {
         unsigned sum = 0;
+        NO_VECTOR
         for (size_t i = 0; i < count; i++) {
             sum += x_arr[i];
         }
